@@ -37,9 +37,11 @@ yarn-error.*
 .DS_Store
 *.pem
 
-# local env files
+# local env files — the same four files `scripts/lib/env-file.sh` reads. `.env.production`
+# and `.env.local` are where a real value can hide from `.env`, so they are ignored explicitly.
 .env
 .env*.local
+.env.production
 
 # typescript
 *.tsbuildinfo

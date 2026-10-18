@@ -14,7 +14,13 @@
 # It never prints a secret value. Exit 0 = go ahead, 1 = stop.
 
 set -uo pipefail
-cd "$(dirname "$0")/.." || exit 1
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+cd "$SCRIPT_DIR/.." || exit 1
+
+# One reader for the env files, shared with the test that covers it, so the preflight and
+# `@expo/env` cannot disagree about whether a value exists.
+. "$SCRIPT_DIR/lib/env-file.sh"
 
 # Colonless, uppercase: apksigner prints the digest without separators and keytool prints it
 # with them, so both are normalised to this form before the comparison.
@@ -231,11 +237,11 @@ PY
   # healthy one until the crash that never arrives — this is the silent failure this feature
   # exists to close, so it stops the build. The escape hatch is explicit and named, because
   # an accidental build without a crash reporter is the whole problem.
-  local dsn="${EXPO_PUBLIC_SENTRY_DSN:-}"
-  if [ -z "$dsn" ] && [ -f .env ]; then
-    dsn=$(grep -E '^EXPO_PUBLIC_SENTRY_DSN=' .env 2>/dev/null | tail -n 1 | cut -d= -f2- |
-      tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^["'"'"']//' -e 's/["'"'"']$//')
-  fi
+  #
+  # `resolve_env_var` matters here: reading `.env` alone would miss a `.env.local` that sets
+  # the name to nothing, which is a build with crash reporting off that looks configured.
+  local dsn
+  dsn=$(resolve_env_var EXPO_PUBLIC_SENTRY_DSN)
   if [ -n "$dsn" ]; then
     pass "EXPO_PUBLIC_SENTRY_DSN is set — a crash on the phone will be reported"
     case "$dsn" in
@@ -252,10 +258,8 @@ PY
   # which is the R8 wound of 2026-09-13 all over again. It is a warning while the upload step
   # itself is not wired yet (task 6 of odd/tasks/app-observability.md); it becomes a failure
   # on the build that turns the upload on.
-  local token="${SENTRY_AUTH_TOKEN:-}"
-  if [ -z "$token" ] && [ -f .env.local ]; then
-    token=$(grep -E '^SENTRY_AUTH_TOKEN=' .env.local 2>/dev/null | tail -n 1 | cut -d= -f2- | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
-  fi
+  local token
+  token=$(resolve_env_var SENTRY_AUTH_TOKEN)
   if [ -n "$token" ]; then
     pass "SENTRY_AUTH_TOKEN is set — the build can upload source maps"
   else

@@ -1,0 +1,197 @@
+const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+/**
+ * Covers the env resolution the release preflight depends on
+ * (`scripts/lib/env-file.sh` → `scripts/check-signing.sh`).
+ *
+ * Why it has its own suite. The preflight decides whether a build ships with crash reporting
+ * on, and it does it by reading the same files Expo reads. If the two disagree, the
+ * preflight says "ok" about a build that reports nowhere — the silent failure of spec S5. The
+ * parsing is where they can disagree: precedence between `.env`, `.env.local` and the
+ * `.production` files, an `export ` prefix, quotes, a trailing comment, a name defined twice.
+ *
+ * The cases below were reconstructed from Expo's own loader (`@expo/env` → dotenv) and from
+ * a verification round that proved `.env.local` wins over `.env`. Nothing here needs a phone,
+ * a keystore or a build.
+ */
+
+const ROOT = path.join(__dirname, '..', '..');
+const LIB = path.join(ROOT, 'scripts', 'lib', 'env-file.sh');
+const PREFLIGHT = path.join(ROOT, 'scripts', 'check-signing.sh');
+const GITIGNORE = path.join(ROOT, '.gitignore');
+
+const MANAGED = ['EXPO_PUBLIC_SENTRY_DSN', 'SENTRY_AUTH_TOKEN'];
+
+/** The ambient environment minus the variables under test, so the machine cannot leak in. */
+function cleanEnv() {
+  const env = { ...process.env };
+  for (const name of MANAGED) delete env[name];
+  return env;
+}
+
+/** Writes a scratch directory holding the given env files. */
+function scratchWith(files) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'forja-env-'));
+  for (const [name, contents] of Object.entries(files)) {
+    fs.writeFileSync(path.join(dir, name), contents);
+  }
+  return dir;
+}
+
+/** Resolves a variable with `dir` as the working directory, the way the preflight does. */
+function resolve(name, files, overrides = {}) {
+  const dir = scratchWith(files);
+  return execFileSync(
+    'bash',
+    ['-c', `. "${LIB}" && resolve_env_var "${name}"`],
+    { cwd: dir, env: { ...cleanEnv(), ...overrides }, encoding: 'utf8' },
+  );
+}
+
+const DSN = 'https://key@o4507.ingest.sentry.io/4507';
+
+describe('resolve_env_var', () => {
+  it('reads a plain definition', () => {
+    expect(resolve('EXPO_PUBLIC_SENTRY_DSN', { '.env': `EXPO_PUBLIC_SENTRY_DSN=${DSN}\n` })).toBe(
+      DSN,
+    );
+  });
+
+  it('reads nothing when no file defines the name', () => {
+    expect(resolve('EXPO_PUBLIC_SENTRY_DSN', { '.env': 'OTHER=1\n' })).toBe('');
+  });
+
+  it('lets the shell win over every file', () => {
+    const value = resolve(
+      'EXPO_PUBLIC_SENTRY_DSN',
+      { '.env': 'EXPO_PUBLIC_SENTRY_DSN=from-file\n', '.env.local': 'EXPO_PUBLIC_SENTRY_DSN=x\n' },
+      { EXPO_PUBLIC_SENTRY_DSN: 'from-shell' },
+    );
+    expect(value).toBe('from-shell');
+  });
+
+  describe('precedence, which is where the preflight and the bundle can disagree', () => {
+    it('lets .env.local overrule .env', () => {
+      const value = resolve('EXPO_PUBLIC_SENTRY_DSN', {
+        '.env': `EXPO_PUBLIC_SENTRY_DSN=${DSN}\n`,
+        '.env.local': 'EXPO_PUBLIC_SENTRY_DSN=from-local\n',
+      });
+      expect(value).toBe('from-local');
+    });
+
+    it('treats a name defined as empty by the higher-precedence file as absent', () => {
+      // The regression this exists for: `.env` carries a real DSN, `.env.local` blanks it,
+      // Expo ships a build with the SDK disabled, and a preflight that read only `.env`
+      // would call that build healthy.
+      const value = resolve('EXPO_PUBLIC_SENTRY_DSN', {
+        '.env': `EXPO_PUBLIC_SENTRY_DSN=${DSN}\n`,
+        '.env.local': 'EXPO_PUBLIC_SENTRY_DSN=\n',
+      });
+      expect(value).toBe('');
+    });
+
+    it('puts .env.production.local above .env.local', () => {
+      const value = resolve('EXPO_PUBLIC_SENTRY_DSN', {
+        '.env.local': 'EXPO_PUBLIC_SENTRY_DSN=from-local\n',
+        '.env.production.local': 'EXPO_PUBLIC_SENTRY_DSN=from-production-local\n',
+      });
+      expect(value).toBe('from-production-local');
+    });
+
+    it('puts .env.local above .env.production', () => {
+      const value = resolve('EXPO_PUBLIC_SENTRY_DSN', {
+        '.env.production': 'EXPO_PUBLIC_SENTRY_DSN=from-production\n',
+        '.env.local': 'EXPO_PUBLIC_SENTRY_DSN=from-local\n',
+      });
+      expect(value).toBe('from-local');
+    });
+
+    it('puts .env.production above .env', () => {
+      const value = resolve('EXPO_PUBLIC_SENTRY_DSN', {
+        '.env': 'EXPO_PUBLIC_SENTRY_DSN=from-env\n',
+        '.env.production': 'EXPO_PUBLIC_SENTRY_DSN=from-production\n',
+      });
+      expect(value).toBe('from-production');
+    });
+  });
+
+  describe('the shapes a hand-written env file actually uses', () => {
+    it('accepts an `export ` prefix and leading whitespace', () => {
+      expect(
+        resolve('EXPO_PUBLIC_SENTRY_DSN', { '.env': `export EXPO_PUBLIC_SENTRY_DSN=${DSN}\n` }),
+      ).toBe(DSN);
+      expect(
+        resolve('EXPO_PUBLIC_SENTRY_DSN', { '.env': `  EXPO_PUBLIC_SENTRY_DSN=${DSN}\n` }),
+      ).toBe(DSN);
+    });
+
+    it('strips surrounding quotes and a trailing comment', () => {
+      expect(
+        resolve('EXPO_PUBLIC_SENTRY_DSN', { '.env': `EXPO_PUBLIC_SENTRY_DSN="${DSN}"\n` }),
+      ).toBe(DSN);
+      expect(
+        resolve('EXPO_PUBLIC_SENTRY_DSN', { '.env': `EXPO_PUBLIC_SENTRY_DSN=${DSN} # prod\n` }),
+      ).toBe(DSN);
+    });
+
+    it('keeps a value that contains an equals sign', () => {
+      const value = resolve('SENTRY_AUTH_TOKEN', { '.env.local': 'SENTRY_AUTH_TOKEN=a=b=c\n' });
+      expect(value).toBe('a=b=c');
+    });
+
+    it('lets the last definition of a name win, as dotenv does', () => {
+      const value = resolve('EXPO_PUBLIC_SENTRY_DSN', {
+        '.env': 'EXPO_PUBLIC_SENTRY_DSN=first\nEXPO_PUBLIC_SENTRY_DSN=second\n',
+      });
+      expect(value).toBe('second');
+    });
+
+    it('is not confused by a name that merely starts the same', () => {
+      const value = resolve('EXPO_PUBLIC_SENTRY_DSN', {
+        '.env': 'EXPO_PUBLIC_SENTRY_DSN_OTHER=nope\n',
+      });
+      expect(value).toBe('');
+    });
+
+    it('reads a CRLF file', () => {
+      expect(
+        resolve('EXPO_PUBLIC_SENTRY_DSN', { '.env': `EXPO_PUBLIC_SENTRY_DSN=${DSN}\r\n` }),
+      ).toBe(DSN);
+    });
+
+    it('touches nothing: sourcing the library runs no preflight', () => {
+      const dir = scratchWith({});
+      // `check-signing.sh` exits non-zero and prints a whole report when sourced; the library
+      // must be inert, which this asserts by requiring the call to succeed silently.
+      expect(
+        execFileSync('bash', ['-c', `. "${LIB}" && echo sourced`], {
+          cwd: dir,
+          env: cleanEnv(),
+          encoding: 'utf8',
+        }).trim(),
+      ).toBe('sourced');
+    });
+  });
+
+  describe('the preflight and the repository around it', () => {
+    const preflight = fs.readFileSync(PREFLIGHT, 'utf8');
+
+    it('resolves the DSN and the token through the shared reader', () => {
+      expect(preflight).toContain('lib/env-file.sh');
+      expect(preflight).toMatch(/resolve_env_var EXPO_PUBLIC_SENTRY_DSN/);
+      expect(preflight).toMatch(/resolve_env_var SENTRY_AUTH_TOKEN/);
+      // Reading `.env` by hand is the defect this replaced.
+      expect(preflight).not.toMatch(/grep -E '\^EXPO_PUBLIC_SENTRY_DSN='/);
+    });
+
+    it('keeps every file the reader trusts out of git', () => {
+      const ignore = fs.readFileSync(GITIGNORE, 'utf8');
+      for (const rule of ['.env', '.env*.local', '.env.production']) {
+        expect(ignore).toContain(rule);
+      }
+    });
+  });
+});
