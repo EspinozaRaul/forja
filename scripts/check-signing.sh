@@ -226,6 +226,41 @@ PY
   elif ! command -v keytool >/dev/null 2>&1; then
     warn "keytool is not on PATH — the keystore fingerprint was not verified"
   fi
+
+  # 7. crash reporting. An APK built with no DSN reports nowhere and looks exactly like a
+  # healthy one until the crash that never arrives — this is the silent failure this feature
+  # exists to close, so it stops the build. The escape hatch is explicit and named, because
+  # an accidental build without a crash reporter is the whole problem.
+  local dsn="${EXPO_PUBLIC_SENTRY_DSN:-}"
+  if [ -z "$dsn" ] && [ -f .env ]; then
+    dsn=$(grep -E '^EXPO_PUBLIC_SENTRY_DSN=' .env 2>/dev/null | tail -n 1 | cut -d= -f2- |
+      tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^["'"'"']//' -e 's/["'"'"']$//')
+  fi
+  if [ -n "$dsn" ]; then
+    pass "EXPO_PUBLIC_SENTRY_DSN is set — a crash on the phone will be reported"
+    case "$dsn" in
+      *@*.ingest.sentry.io*) ;;
+      *) warn "EXPO_PUBLIC_SENTRY_DSN does not look like a Sentry DSN — check it before trusting the dashboard" ;;
+    esac
+  elif [ "${FORJA_ALLOW_NO_SENTRY:-}" = "1" ]; then
+    warn "EXPO_PUBLIC_SENTRY_DSN is unset, and FORJA_ALLOW_NO_SENTRY=1 accepts a build that reports nowhere"
+  else
+    fail "EXPO_PUBLIC_SENTRY_DSN is unset — the build would ship with crash reporting silently off (add it to .env, or set FORJA_ALLOW_NO_SENTRY=1 on purpose)"
+  fi
+
+  # 8. source maps. Without the token the upload is skipped and every stack arrives minified,
+  # which is the R8 wound of 2026-09-13 all over again. It is a warning while the upload step
+  # itself is not wired yet (task 6 of odd/tasks/app-observability.md); it becomes a failure
+  # on the build that turns the upload on.
+  local token="${SENTRY_AUTH_TOKEN:-}"
+  if [ -z "$token" ] && [ -f .env.local ]; then
+    token=$(grep -E '^SENTRY_AUTH_TOKEN=' .env.local 2>/dev/null | tail -n 1 | cut -d= -f2- | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+  fi
+  if [ -n "$token" ]; then
+    pass "SENTRY_AUTH_TOKEN is set — the build can upload source maps"
+  else
+    warn "SENTRY_AUTH_TOKEN is unset — a reported crash will arrive with an unreadable stack"
+  fi
 }
 
 if [ "${1:-}" = "--apk" ]; then

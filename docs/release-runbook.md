@@ -12,8 +12,9 @@ negotiable is in `AGENTS.md`: the APK is compiled on this machine, never in the 
    a name make a device test unreadable. (`android.versionCode` is bumped by the build itself — see
    step 5 — so commit that bump with the release.)
 2. **Run the preflight**: `scripts/check-signing.sh`. It fails if the build would reach Expo's
-   servers for the keystore or the versionCode, if a secret is committable, or if the keystore is not
-   the key that signed the published app. All three are silent failures otherwise.
+   servers for the keystore or the versionCode, if a secret is committable, if the keystore is not
+   the key that signed the published app, or if the build would ship with crash reporting off.
+   Every one of those is a silent failure otherwise — see step 7.
 3. **Run the gate**: `npx tsc --noEmit`, then `npx jest`. Both green before anything is built.
 4. **Commit.** EAS *does* include uncommitted changes — with `requireCommit` unset it clones with
    `--no-checkout` and then copies the working directory, verified on the v1.0.8 build whose record
@@ -122,3 +123,58 @@ ignored).
 
 Tags, `gh release`, and the store submission are the owner's decisions, not this runbook's. What this
 runbook guarantees is narrower: the artifact was built here, verified, and traceable to a commit.
+
+## 7. Crash reporting (Sentry)
+
+`@sentry/react-native` reports crashes from the installed app. Three things make it useful, and all
+three are checked rather than assumed.
+
+### The variables
+
+`.env` (git-ignored, at the repo root) carries the DSN:
+
+```properties
+EXPO_PUBLIC_SENTRY_DSN=https://<key>@o<org>.ingest.sentry.io/<project>
+```
+
+Every `EXPO_PUBLIC_*` value is **inlined into the JS bundle at build time**, so changing it needs a
+rebuild, not a restart. That is also why it is injected per build: this repository is public, and a
+committed DSN spends the free monthly quota on other people's traffic.
+
+`.env.local` (git-ignored too) carries the upload token, which is a real secret:
+
+```properties
+SENTRY_AUTH_TOKEN=<organization auth token>
+```
+
+### What the preflight enforces
+
+- **No DSN → no build.** `scripts/check-signing.sh` stops with `EXPO_PUBLIC_SENTRY_DSN is unset`. An
+  APK without it reports nowhere and is indistinguishable from a healthy one until the crash that
+  never arrives. To ship one on purpose — a quick device test of something else — set
+  `FORJA_ALLOW_NO_SENTRY=1` on the command line, and the preflight only warns.
+- **No upload token → a warning**, because the upload step is not wired yet. When it is, a stack that
+  arrives minified is the R8 wound of 2026-09-13 again, so the warning becomes a failure.
+
+### Proving it works, on the phone
+
+There is one deliberate crash path, reachable only by deep link and only when it is confirmed:
+
+```bash
+adb shell am start -a android.intent.action.VIEW -d "forja://debug/crash?confirm=1"
+```
+
+Without `confirm=1` the route just goes home. The throw happens during render, so it travels the same
+path a real render crash travels (`ErrorBoundary` → `captureRenderError` → Sentry).
+
+In the dashboard, check three things, in this order:
+
+1. **The event arrived** — so the DSN is inside the APK it was built from.
+2. **The release reads `<package>@<versionName>+<versionCode>`** matching Settings' footer — so the
+   report names the build that actually crashed.
+3. **The stack names Forja's own functions**, not `index.android.bundle:1:234567` — so the source map
+   for that exact bundle was uploaded and matched by debug id.
+
+What is deliberately **not** sent: no email, no request data, no `extra` fields, no screenshot, no
+view hierarchy, no console breadcrumbs. Errors only — no performance tracing, no replays, no session
+events. The reasoning is in `odd/tasks/app-observability.md` (specs S2 and S3).
