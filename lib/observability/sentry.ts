@@ -1,13 +1,16 @@
 import * as Sentry from '@sentry/react-native';
+import type { ComponentType } from 'react';
 import { applicationId, nativeApplicationVersion, nativeBuildVersion } from 'expo-application';
 import { buildSentryOptions, readDsn } from './sentry-options';
 
 /**
  * The single entry point to the crash reporter.
  *
- * Everything else in the app imports Sentry from here, never from the package: that is what
- * keeps `sentry-options.ts` (the redaction and the errors-only budget) impossible to bypass
- * by accident.
+ * Everything else in the app imports the crash reporter from here, never from the package:
+ * that is what keeps `sentry-options.ts` (the redaction and the errors-only budget)
+ * impossible to bypass by accident. The SDK namespace itself is deliberately **not**
+ * re-exported — handing out `setUser` or `captureMessage` would hand out a way around the
+ * redaction, and nothing in this app needs one.
  *
  * The identity of the build comes from `expo-application`, which reads the installed
  * package, exactly like the Settings footer. `expo-constants` would resolve from the bundle's
@@ -15,7 +18,16 @@ import { buildSentryOptions, readDsn } from './sentry-options';
  * the release tag is to name the thing that crashed.
  */
 
-export { Sentry };
+/**
+ * Wraps the root component, which is what connects an error thrown outside React — an event
+ * handler, an async task, the touch layer — to the reporter. A render crash is the boundary's
+ * job (`captureRenderError`); this covers everything that escapes it.
+ */
+export function wrapRoot<P extends Record<string, unknown>>(
+  component: ComponentType<P>,
+): ComponentType<P> {
+  return Sentry.wrap(component);
+}
 
 export function initSentry(): void {
   Sentry.init(

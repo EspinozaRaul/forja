@@ -22,7 +22,7 @@ import type { Breadcrumb, ErrorEvent, ReactNativeOptions } from '@sentry/react-n
  *   preflight in `scripts/check-signing.sh` refuses to ship one that would report nowhere.
  */
 
-/** The one variable a build injects. Documented in `.env.example` and the release runbook. */
+/** The one variable a build injects. Documented in step 7 of `docs/release-runbook.md`. */
 export const DSN_ENV_VAR = 'EXPO_PUBLIC_SENTRY_DSN';
 
 export type SentryOptionsInput = {

@@ -35,8 +35,13 @@ describe('Sentry wiring', () => {
     expect(source).not.toMatch(/useEffect\(\s*\(\)\s*=>\s*\{[^}]*initSentry/);
   });
 
-  it('wraps the root component the router mounts', () => {
-    expect(read(LAYOUT)).toMatch(/export default Sentry\.wrap\(/);
+  it('wraps the root component the router mounts, without handing out the SDK', () => {
+    expect(read(LAYOUT)).toMatch(/export default wrapRoot\(/);
+    // The entry point exposes three narrow functions. Re-exporting the SDK namespace would
+    // hand future code `setUser` and `captureMessage`, which are ways around the redaction
+    // this feature is built on.
+    expect(read(INIT)).not.toMatch(/export \{?\s*Sentry/);
+    expect(read(INIT)).not.toMatch(/export \* from/);
   });
 
   it('reports a render crash from the app error boundary', () => {
