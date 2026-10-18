@@ -40,13 +40,19 @@ would still be unreadable. The R8 incident of 2026-09-13 is the proof that this 
 
 | ID | Specs | Task | Route | Commit |
 | --- | --- | --- | --- | --- |
-| T1 | — | Reconcile this document into the Specs/Tasks/Log shape, mirror in Engram, todo list | orchestrator | — |
-| T2 | S2, S3, S4 | Pure observability module (options + redaction) with tests written first | inline | `feat(observability)` |
-| T3 | S1, S4 | One init call, the root wrapped, and the error boundary reporting to Sentry | inline | `feat(observability)` |
-| T4 | S6 | Metro config so every bundle carries a debug ID | inline | `chore(observability)` |
-| T5 | S5, S6 | Preflight check for the DSN and the upload token; runbook and `.env` documentation | inline | `chore(release)` |
-| T6 | S1, S6 | Sentry project wiring: plugin with org/project, auth token for the upload. **Waiting on the account data** | inline | `feat(observability)` |
+| T1 | — | Reconcile this document into the Specs/Tasks/Log shape, mirror in Engram, todo list | orchestrator | `8173cd6` |
+| T2 | S2, S3, S4 | Pure observability module (options + redaction) with tests written first | inline | `257941b` |
+| T3 | S1, S4 | One init call, the root wrapped, and the error boundary reporting to Sentry | inline | `257941b` |
+| T4 | S6 | Metro config so every bundle carries a debug ID | inline | `257941b` |
+| T5 | S5, S6 | Preflight refusal for a missing DSN; runbook documentation | inline | `c617c3e` |
+| T5b | S5 | Verification round: the entry point narrowed to three functions, and the preflight taught Expo's env precedence | inline | `df712ef`, `76b5402` |
+| T6 | S1, S6 | Sentry project wiring: org/project in the plugin, auth token for the upload. **Waiting on the account data** | inline | — |
 | T7 | S7 | Device verification: install the build, trigger the crash, read the dashboard. **Waiting on T6 and the phone** | inline | — |
+
+**Review slices.** The code of T2-T5b is `257941b..76b5402` — five commits whose authored size is well
+under one review slice, so they read as one change. Note the branch: it was taken from
+`fix/modal-scroll-and-actions`, which is **unmerged**, so a pull request from here would also carry
+the 27 modal commits it descends from. Splitting that is the owner's call, not this document's.
 
 ## Decisions recorded: Sentry, and only Sentry
 
@@ -100,6 +106,52 @@ code 14. The `Pressable`-around-`ScrollView` pattern in the other sites did not 
 - **L0 (context, not verbatim)** — the feature was opened on 2026-10-01 with the report that the
   start-session dialog still did not scroll, which is the request task 1 answers. The exact wording
   was not preserved; the paraphrase above is not a quotable string.
+
+### L3 — the implementation, and what the verification round changed (2026-10-19)
+
+Tests first: the two suites were written before the module existed, so the RED was a missing module
+(`__tests__/lib/observability/sentry-options.test.ts`, `__tests__/components/sentry-wiring.test.ts`),
+and the boundary's reporting test was observed RED by removing the `captureRenderError` call — it
+failed and nothing else did.
+
+Gate after the first slice: `npx tsc --noEmit` clean, **76 suites / 646 tests** green (from 74/617).
+After T5b: **77 suites / 663 tests**.
+
+An independent verification round read the whole document and reported per spec. It found one real
+gap and several advisories, all of which were fixed before the report:
+
+1. **The S5 hole (fixed).** `@expo/env` gives `.env.local` and the `.production` files higher
+   precedence than `.env`, so a build whose `.env.local` says `EXPO_PUBLIC_SENTRY_DSN=` while `.env`
+   carries a real value ships with the SDK disabled — and the preflight, reading only `.env`, called
+   that build healthy. `scripts/lib/env-file.sh` now resolves in Expo's order, with a behavioural
+   test per case and a negative control (inverting the order fails exactly the four precedence
+   cases).
+2. **Parsing divergences (fixed).** `export KEY=value` and leading whitespace were accepted by Expo
+   and missed by the preflight, which failed closed; both are covered now.
+3. **Weak static guard (improved, not closed).** The wiring guard asserts the preflight's source text
+   contains the failure message, which would still pass if that line were unreachable. The behaviour
+   was verified by running the preflight (exit 1 unset, exit 0 with the escape hatch), and the env
+   resolution now has a behavioural suite; the text assertion stays as a cheap tripwire.
+4. **The entry point handed out the whole SDK (fixed).** `export { Sentry }` gave future callers
+   `setUser` and `captureMessage`, which are ways around the redaction. It exports three functions
+   now, and a guard pins it.
+5. **Two wrong docblocks (fixed):** a `.env.example` that does not exist (the file was blocked by
+   the local safety policy; the runbook documents both variables), and an understated description of
+   `getSentryExpoConfig`.
+
+### L4 — residuals, named rather than implied
+
+- **T6** waits on the Sentry account: the DSN, the organization slug, the project slug and an auth
+  token. The plugin is already in `app.json`; the upload only runs when `shouldSentryAutoUpload()`
+  is true, which needs that data.
+- **T7** waits on T6 and the phone. The probe proves a JS crash end to end; it does **not** prove a
+  native crash (a SIGSEGV in the native layer), which is a different path in the SDK.
+- The preflight still only **warns** about a missing upload token. It becomes a failure on the build
+  that turns the upload on (T6), otherwise it would block builds that cannot upload anything yet.
+- `@sentry/react-native` is pinned by Expo SDK 57 at `~7.11.0`, not the newest 8.x: `npx expo install`
+  is the sanctioned path and that is the version the SDK's bundled-native-modules map names.
+- Nothing here is a substitute for the owner's own check: acceptance is the dashboard (S7), and no
+  local test can stand in for it.
 
 ## The gate
 
