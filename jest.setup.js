@@ -10,8 +10,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 );
 
 // expo-localization reports en-US under Jest, which would make every
-// language-dependent assertion depend on the machine running the tests.
-// Pin it to the app's primary language (es is also the i18n fallback) so
+// language-dependent assertion depend on the machine running the tests.// Pin it to the app's primary language (es is also the i18n fallback) so
 // translation assertions are deterministic and match what most users see.
 jest.mock('expo-localization', () => ({
   getLocales: () => [
@@ -27,4 +26,15 @@ jest.mock('expo-localization', () => ({
       digitGroupingSeparator: '.',
     },
   ],
+}));
+
+// `@sentry/react-native` ships ESM and reaches for native bindings that do not exist under
+// Jest. The crash reporter is not what these suites assert — they assert the app's own
+// boundary — so the SDK is replaced by the smallest surface the app uses. `wrap` returns the
+// component unchanged so a wrapped root still renders, and `captureException` is a spy, which
+// is what makes "a render crash is reported" testable without a phone and without Sentry.
+jest.mock('@sentry/react-native', () => ({
+  init: jest.fn(),
+  wrap: (component) => component,
+  captureException: jest.fn(),
 }));

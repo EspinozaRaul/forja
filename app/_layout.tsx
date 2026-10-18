@@ -11,6 +11,7 @@ import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-c
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { I18nextProvider, useTranslation } from 'react-i18next';
 import i18n from '../lib/i18n';
+import { Sentry, initSentry } from '../lib/observability/sentry';
 import { useDatabase } from '../lib/hooks/useDatabase';
 import { useAuth } from '../lib/hooks/useAuth';
 import { colors, spacing, fontWeights, fonts } from '../lib/theme/tokens';
@@ -19,6 +20,10 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { Screen } from '../components/ui/Screen';
 
 const queryClient = new QueryClient();
+
+// Module scope, and before anything renders: a crash thrown by the first render has to be
+// reportable, and an effect that has not run yet cannot report it.
+initSentry();
 
 function RootLayoutNav() {
   const { user, loading } = useAuth();
@@ -179,7 +184,7 @@ function FontInitializer({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
-export default function RootLayout() {
+function RootLayout() {
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <ErrorBoundary>
@@ -200,3 +205,8 @@ export default function RootLayout() {
     </SafeAreaProvider>
   );
 }
+
+// `Sentry.wrap` is what connects a JS error that never reaches a boundary — an event
+// handler, an async task, the touch layer — to the reporter. The boundary above covers
+// render crashes; this covers everything that escapes React.
+export default Sentry.wrap(RootLayout);

@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { colors, fonts, fontSizes, fontWeights } from '../lib/theme/tokens';
 import i18n from '../lib/i18n';
+import { captureRenderError } from '../lib/observability/sentry';
 
 interface State {
   hasError: boolean;
@@ -23,6 +24,10 @@ export class ErrorBoundary extends React.Component<
   }
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
+    // A crash React caught never reaches the SDK's native handler, so this is the only
+    // place it can be reported from. The boundary still renders its own fallback: the
+    // report is a copy, not a replacement for what the person sees.
+    captureRenderError(error, errorInfo.componentStack);
     this.setState({ errorInfo: errorInfo.componentStack || '' });
   }
 
