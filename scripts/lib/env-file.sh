@@ -51,3 +51,17 @@ resolve_env_var() {
 
   return 0
 }
+
+# The shape a Sentry DSN has, without pinning the region.
+#
+# The first version of this check only accepted `<org>.ingest.sentry.io`, and the project it
+# was written for lives on a **regional** host: `<org>.ingest.us.sentry.io`. So every build
+# would have warned "this does not look like a Sentry DSN" about a correct value, which is how
+# a real warning gets ignored. The two things that actually identify a DSN are the scheme, the
+# key/host pair and the project id — not which data centre serves it.
+looks_like_sentry_dsn() {
+  case "$1" in
+    https://*@*.sentry.io/*) return 0 ;;
+    *) return 1 ;;
+  esac
+}

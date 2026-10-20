@@ -1,4 +1,4 @@
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -193,5 +193,38 @@ describe('resolve_env_var', () => {
         expect(ignore).toContain(rule);
       }
     });
+  });
+});
+
+describe('looks_like_sentry_dsn', () => {
+  /** Runs the predicate and reports only whether it passed, the way the preflight uses it. */
+  const accepts = (value) =>
+    spawnSync('bash', ['-c', `. "${LIB}" && looks_like_sentry_dsn "$1"`, 'bash', value], {
+      env: cleanEnv(),
+    }).status === 0;
+
+  it('accepts the classic host', () => {
+    expect(accepts('https://abc123@o1234.ingest.sentry.io/5678')).toBe(true);
+  });
+
+  it('accepts a regional host, which is what a project created today gets', () => {
+    // The regression this exists for: the first version of the check only knew
+    // `<org>.ingest.sentry.io`, so a correct DSN on `<org>.ingest.us.sentry.io` produced
+    // "this does not look like a Sentry DSN" on every build — and a warning that cries wolf
+    // is how a real one gets ignored.
+    expect(accepts('https://abc123@o1234.ingest.us.sentry.io/5678')).toBe(true);
+    expect(accepts('https://abc123@o1234.ingest.de.sentry.io/5678')).toBe(true);
+  });
+
+  it('rejects what is not a DSN', () => {
+    expect(accepts('')).toBe(false);
+    expect(accepts('not-a-dsn')).toBe(false);
+    expect(accepts('abc123@sentry.io/5678')).toBe(false);
+    expect(accepts('http://abc123@o1234.ingest.sentry.io/5678')).toBe(false);
+    expect(accepts('https://abc123@o1234.ingest.sentry.io')).toBe(false);
+  });
+
+  it('is used by the preflight instead of an inline glob', () => {
+    expect(fs.readFileSync(PREFLIGHT, 'utf8')).toContain('looks_like_sentry_dsn "$dsn"');
   });
 });

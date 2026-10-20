@@ -244,10 +244,9 @@ PY
   dsn=$(resolve_env_var EXPO_PUBLIC_SENTRY_DSN)
   if [ -n "$dsn" ]; then
     pass "EXPO_PUBLIC_SENTRY_DSN is set — a crash on the phone will be reported"
-    case "$dsn" in
-      *@*.ingest.sentry.io*) ;;
-      *) warn "EXPO_PUBLIC_SENTRY_DSN does not look like a Sentry DSN — check it before trusting the dashboard" ;;
-    esac
+    if ! looks_like_sentry_dsn "$dsn"; then
+      warn "EXPO_PUBLIC_SENTRY_DSN does not look like a Sentry DSN — check it before trusting the dashboard"
+    fi
   elif [ "${FORJA_ALLOW_NO_SENTRY:-}" = "1" ]; then
     warn "EXPO_PUBLIC_SENTRY_DSN is unset, and FORJA_ALLOW_NO_SENTRY=1 accepts a build that reports nowhere"
   else
