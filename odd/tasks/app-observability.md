@@ -46,7 +46,7 @@ would still be unreadable. The R8 incident of 2026-09-13 is the proof that this 
 | T4 | S6 | Metro config so every bundle carries a debug ID | inline | `257941b` |
 | T5 | S5, S6 | Preflight refusal for a missing DSN; runbook documentation | inline | `c617c3e` |
 | T5b | S5 | Verification round: the entry point narrowed to three functions, and the preflight taught Expo's env precedence | inline | `df712ef`, `76b5402` |
-| T6 | S1, S6 | Sentry project wiring: org/project in the plugin, DSN and token in the owner's env files, and the build wrapper that exports them. **Done** | inline | `2802a76`, `ae4b5d1`, `c10a545` |
+| T6 | S1, S6 | Sentry project wiring: org/project in the plugin, DSN and token in the owner's env files, the build wrapper that exports them, and the artifact check. **Done** | inline | `2802a76`, `ae4b5d1`, `c10a545`, `7b30996` |
 | T7 | S7 | Device verification: install the build, trigger the crash, read the dashboard. **Waiting on T6 and the phone** | inline | — |
 
 **Review slices.** The code of T2-T5b is `257941b..76b5402` — five commits whose authored size is well
@@ -198,6 +198,46 @@ that `.env.local` is ordered after `.env`, because the reverse would silently ex
 is **191** characters, not 146: my `awk -F=` length check split the value on `=`, and Sentry tokens
 contain one. And `android.versionCode` went back to 20, because the failed build never produced an
 APK and its bumped 21 was never used by anything.
+
+### L7 — v1.0.14 (code 22) built, and S6 proven
+
+The wrapper build succeeded in 4m55s: `build-1792512763249.apk`, 96.8 MB, `versionCode 22`,
+`versionName 1.0.14`, published key, R8 off, and the artifact check reports **the bundle carries the
+crash reporter** (four matching lines).
+
+**The source maps did upload, and my first reading of the API said they had not.** The build log is
+unambiguous:
+
+```text
+> Uploaded files to Sentry
+> Organization: forja-s4     > Projects: forja
+> Release: com.espinoza21.fitnesstracker@1.0.14+22   > Dist: 22
+> Upload type: artifact bundle
+  index.android.bundle.map (debug id 5e4ae0e8-5f6e-4c26-8a98-5c09db0af731)
+```
+
+The mistake was the check, not the upload: I queried `/releases/` and found only the release my own
+smoke event had created. This upload is an **artifact bundle keyed by debug id**, which is what the
+`metro.config.js` serializer and the `--dist` pair are for, and it does not need a release row to
+symbolicate — the debug id does the matching. The lesson is the same shape as the `grep -q` one
+below: absence in a listing is not absence of the thing.
+
+**Two defects the artifact checks had, both found by running them on a real APK:**
+
+1. `--apk` announced "the bundle has no Sentry DSN" about a bundle that carried it four times:
+   `grep -q` under `set -o pipefail` exits on the first match, `unzip` dies of SIGPIPE, and the
+   pipeline reports 141. Fixed by counting matches, with a 2 MB fixture in the suite so the small
+   fixture cannot hide it again.
+2. The `SENTRY_AUTH_TOKEN` check warned where it should fail. It is a failure now: with the upload
+   wired, a build that skips it ships unreadable stacks, and `FORJA_ALLOW_NO_SENTRY=1` remains the
+   single explicit opt-out for both variables.
+
+**Artifacts, so nobody installs the wrong one.** `build-1792512078479.apk` (code 21) was built by the
+same JS and verified, but it is the build whose log I did not keep, and its upload cannot be
+distinguished from code 22's. Install **`build-1792512763249.apk` (code 22)**. Both are gitignored.
+
+**What is still not proven** is the only thing that counts (S7): the crash on the phone and the event
+in the dashboard.
 
 ## The gate
 
