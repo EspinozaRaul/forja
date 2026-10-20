@@ -49,6 +49,7 @@ What it checks, and the failure each check exists for:
 | certificate is `38E23AA3…` | a different key cannot install over the app, and the workaround — uninstalling — deletes `fitness-tracker.db` |
 | `expo/modules/sqlite/SQLiteModule` present in the dex | R8 obfuscated the class names the native bindings look up; v1.0.7 shipped with this defect and reported 0 hits |
 | the bundled `assets/index.android.bundle` differs from the previous APK | a stale bundle looks exactly like a working build |
+| the bundle contains the Sentry DSN | the reporter was configured in the environment but never inlined into the JS, so the APK reports nowhere. A warning, not a failure: an A/B against a pre-v1.0.14 APK is legitimate |
 | (printed) `versionName`, bundle hash, dex size | the record that ties this file to this commit |
 
 ## 3. Install

@@ -228,3 +228,63 @@ describe('looks_like_sentry_dsn', () => {
     expect(fs.readFileSync(PREFLIGHT, 'utf8')).toContain('looks_like_sentry_dsn "$dsn"');
   });
 });
+
+describe('check-signing.sh --apk: is the reporter inside the bundle?', () => {
+  /**
+   * `EXPO_PUBLIC_*` values are inlined at bundle time, so a DSN that lives in `.env` but never
+   * reached the JS is a build that reports nowhere — and nothing on the outside shows it. These
+   * cases build a throwaway archive with the same shape as a real APK, against a throwaway copy
+   * of the script, so both answers are covered without a phone, the Android SDK, or this
+   * machine's own `.env` (which is exactly what made the first version of these tests lie).
+   */
+  function scratchRepo() {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'forja-preflight-'));
+    fs.mkdirSync(path.join(dir, 'scripts', 'lib'), { recursive: true });
+    fs.copyFileSync(PREFLIGHT, path.join(dir, 'scripts', 'check-signing.sh'));
+    fs.copyFileSync(LIB, path.join(dir, 'scripts', 'lib', 'env-file.sh'));
+    return dir;
+  }
+
+  function fakeApk(bundleContents) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'forja-apk-'));
+    fs.mkdirSync(path.join(dir, 'assets'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'assets', 'index.android.bundle'), bundleContents);
+    const apk = path.join(dir, 'probe.apk');
+    execFileSync('zip', ['-qr', apk, 'assets'], { cwd: dir });
+    return apk;
+  }
+
+  const run = (apk, envFiles = {}, overrides = {}) => {
+    const repo = scratchRepo();
+    for (const [name, contents] of Object.entries(envFiles)) {
+      fs.writeFileSync(path.join(repo, name), contents);
+    }
+    return spawnSync('bash', [path.join(repo, 'scripts', 'check-signing.sh'), '--apk', apk], {
+      cwd: repo,
+      env: { ...cleanEnv(), ...overrides },
+      encoding: 'utf8',
+    }).stdout;
+  };
+
+  const CONFIGURED = { '.env': 'EXPO_PUBLIC_SENTRY_DSN=https://key@o1.ingest.us.sentry.io/2\n' };
+
+  it('reports that the bundle carries the reporter', () => {
+    const apk = fakeApk('var dsn="https://key@o1.ingest.us.sentry.io/2";');
+    expect(run(apk, CONFIGURED)).toContain('the bundle carries the crash reporter');
+  });
+
+  it('warns instead of passing silently when the bundle does not carry it', () => {
+    const apk = fakeApk('var nothing = 1;');
+    const output = run(apk, CONFIGURED);
+    expect(output).toContain('the bundle has no Sentry DSN');
+    expect(output).not.toContain('the bundle carries the crash reporter');
+  });
+
+  it('says nothing about crash reporting when no DSN is configured', () => {
+    // An A/B against an APK built before the reporter existed must still be checkable.
+    const apk = fakeApk('var dsn="https://key@o1.ingest.us.sentry.io/2";');
+    const output = run(apk);
+    expect(output).not.toContain('crash reporter');
+    expect(output).not.toContain('no Sentry DSN');
+  });
+});

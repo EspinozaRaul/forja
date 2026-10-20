@@ -87,6 +87,19 @@ verify_apk() {
     fail "the dex has no expo/modules/sqlite/SQLiteModule — R8 is on"
   fi
 
+  # 3b. crash reporting must be INSIDE the bundle, not merely configured in this shell.
+  # `EXPO_PUBLIC_*` values are inlined at bundle time, so a DSN that lives in `.env` but never
+  # reached the JS is a build that reports nowhere — and it is invisible from the outside. A
+  # warning rather than a failure because an A/B against an older APK (built before the
+  # reporter existed) is a legitimate thing to install, and this mode is also used for that.
+  if [ -n "$(resolve_env_var EXPO_PUBLIC_SENTRY_DSN)" ]; then
+    if unzip -p "$apk" assets/index.android.bundle 2>/dev/null | grep -q 'sentry\.io'; then
+      pass "the bundle carries the crash reporter (the DSN was inlined at build time)"
+    else
+      warn "the bundle has no Sentry DSN — this APK reports nothing (expected for a build from before v1.0.14)"
+    fi
+  fi
+
   # 4. the JS inside must be the JS you think it is
   local hash prev prev_hash
   hash=$(unzip -p "$apk" assets/index.android.bundle 2>/dev/null | shasum -a 256 | awk '{print $1}')
