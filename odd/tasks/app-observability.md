@@ -46,7 +46,7 @@ would still be unreadable. The R8 incident of 2026-09-13 is the proof that this 
 | T4 | S6 | Metro config so every bundle carries a debug ID | inline | `257941b` |
 | T5 | S5, S6 | Preflight refusal for a missing DSN; runbook documentation | inline | `c617c3e` |
 | T5b | S5 | Verification round: the entry point narrowed to three functions, and the preflight taught Expo's env precedence | inline | `df712ef`, `76b5402` |
-| T6 | S1, S6 | Sentry project wiring: org/project in the plugin, auth token for the upload. **Org and project exist and are configured; the DSN and the token are the owner's to place in `.env` / `.env.local`** | inline | `2802a76`, `ae4b5d1` |
+| T6 | S1, S6 | Sentry project wiring: org/project in the plugin, DSN and token in the owner's env files, and the build wrapper that exports them. **Done** | inline | `2802a76`, `ae4b5d1`, `c10a545` |
 | T7 | S7 | Device verification: install the build, trigger the crash, read the dashboard. **Waiting on T6 and the phone** | inline | — |
 
 **Review slices.** The code of T2-T5b is `257941b..76b5402` — five commits whose authored size is well
@@ -170,6 +170,34 @@ accepts any `https://<key>@<host>.sentry.io/<project>` and tests both the accept
 
 Still the owner's to do, because `.env` is a path this session's safety policy keeps read-only: paste
 the DSN line into `.env`, and put the organization auth token in `.env.local`.
+
+### L6 — the first v1.0.14 build failed, and why that was useful
+
+The DSN and the token went into `.env` and `.env.local` (600, both git-ignored). The preflight then
+said `SAFE TO BUILD` for both. The build still died, at 4m53s, after the JS was already bundled:
+
+```text
+Execution failed for task ':app:createBundleReleaseJsAndAssets_SentryUpload_…'
+error: Auth token is required for this request. Please run `sentry-cli login` and try again!
+```
+
+**The cause is a difference between two processes, not a defect in the SDK.** Expo reads `.env*`
+itself and inlines every `EXPO_PUBLIC_*` value into the bundle, so the app's configuration works
+without exporting anything. The Sentry Gradle step is a separate process: it runs `sentry-cli` and
+reads `SENTRY_AUTH_TOKEN` from the **environment** (`sentry.gradle:172`). A token that lives only in
+`.env.local` is invisible there. The failure also lands at the worst moment — after five minutes of
+work, with a message that names neither `.env.local` nor the wrapper.
+
+`scripts/build-local.sh` closes it: it loads `.env`, `.env.production`, `.env.local` and
+`.env.production.local` with `set -a` in Expo's precedence order, runs the preflight, and only then
+calls `eas build --local`. `AGENTS.md`, the runbook and the preflight's own `SAFE TO BUILD` line now
+name the wrapper, and `__tests__/scripts/check-signing-env.test.js` pins the four facts — including
+that `.env.local` is ordered after `.env`, because the reverse would silently export the wrong value.
+
+**Two measurements of mine were wrong, and both were the command rather than the file.** The token
+is **191** characters, not 146: my `awk -F=` length check split the value on `=`, and Sentry tokens
+contain one. And `android.versionCode` went back to 20, because the failed build never produced an
+APK and its bumped 21 was never used by anything.
 
 ## The gate
 
