@@ -24,8 +24,23 @@ negotiable is in `AGENTS.md`: the APK is compiled on this machine, never in the 
 ## 1. Build
 
 ```bash
-npx eas-cli@latest build --local --profile preview --platform android
+scripts/build-local.sh
 ```
+
+The wrapper exists for one reason: **Expo and Gradle do not read the environment the same way.**
+Expo reads `.env*` itself and inlines every `EXPO_PUBLIC_*` value into the JS bundle, so the app's
+own configuration needs no export. The Sentry Gradle step is a different process: it runs
+`sentry-cli` and reads `SENTRY_AUTH_TOKEN` from the environment, so a token that lives only in
+`.env.local` is invisible there and the build dies **after** bundling:
+
+```text
+Execution failed for task ':app:createBundleReleaseJsAndAssets_SentryUpload_…'
+error: Auth token is required for this request.
+```
+
+The wrapper loads `.env`, `.env.production`, `.env.local` and `.env.production.local` with
+`set -a` (Expo's own precedence, lowest first), runs the preflight, and only then calls
+`npx eas-cli@latest build --local --profile <profile> --platform android`.
 
 It copies the working directory into a temp dir, runs `expo prebuild`, Metro (`EAGER_BUNDLE`, ~4900
 modules) and `gradlew :app:assembleRelease`, then writes the APK into the repo root as

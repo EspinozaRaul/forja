@@ -288,3 +288,44 @@ describe('check-signing.sh --apk: is the reporter inside the bundle?', () => {
     expect(output).not.toContain('no Sentry DSN');
   });
 });
+
+describe('scripts/build-local.sh', () => {
+  /**
+   * The wrapper exists because of a build that failed *after* bundling: the Sentry Gradle step
+   * reads `SENTRY_AUTH_TOKEN` from the environment, and a token that lives only in `.env.local`
+   * is invisible to it. These assertions keep the wrapper (a) exporting the files, (b) running
+   * the preflight first, and (c) the one command the docs and the preflight name — because the
+   * failure mode of forgetting it is a ten-minute build that dies at the end.
+   */
+  const BUILD = path.join(ROOT, 'scripts', 'build-local.sh');
+  const source = fs.readFileSync(BUILD, 'utf8');
+
+  it('exports the env files, lowest precedence first so the highest wins', () => {
+    expect(source).toContain('set -a');
+    const loopLine = source.split('\n').find((line) => line.includes('for file in'));
+    expect(loopLine).toBeTruthy();
+
+    let previous = -1;
+    for (const name of ['.env', '.env.production', '.env.local', '.env.production.local']) {
+      const at = loopLine.indexOf(name);
+      expect(at).toBeGreaterThan(previous);
+      previous = at;
+    }
+  });
+
+  it('runs the preflight before the build, never after or around it', () => {
+    expect(source.indexOf('scripts/check-signing.sh')).toBeGreaterThan(-1);
+    expect(source.indexOf('scripts/check-signing.sh')).toBeLessThan(source.indexOf('eas-cli'));
+  });
+
+  it('is executable', () => {
+    expect(fs.statSync(BUILD).mode & 0o111).toBeTruthy();
+  });
+
+  it('is the command the docs and the preflight name', () => {
+    expect(fs.readFileSync(PREFLIGHT, 'utf8')).toContain('scripts/build-local.sh');
+    for (const doc of ['docs/release-runbook.md', 'AGENTS.md']) {
+      expect(fs.readFileSync(path.join(ROOT, doc), 'utf8')).toContain('scripts/build-local.sh');
+    }
+  });
+});

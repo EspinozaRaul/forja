@@ -299,7 +299,8 @@ PROFILE="${1:-preview}"
 preflight "$PROFILE"
 echo
 if [ "$fails" -eq 0 ]; then
-  echo "SAFE TO BUILD:  npx eas-cli@latest build --local --profile $PROFILE --platform android"
+  echo "SAFE TO BUILD:  scripts/build-local.sh $PROFILE"
+  echo "                (the wrapper exports .env.local down to the Sentry Gradle step)"
   exit 0
 fi
 echo "DO NOT BUILD: $fails check(s) failed."

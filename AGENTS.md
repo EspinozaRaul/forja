@@ -7,8 +7,12 @@ Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before 
 Never submit a cloud build. Every APK is compiled on this machine:
 
 ```bash
-npx eas-cli@latest build --local --profile preview --platform android
+scripts/build-local.sh
 ```
+
+Use the wrapper, not the bare `eas` command: it exports `.env.local` so the Sentry Gradle step can
+read `SENTRY_AUTH_TOKEN` (a token that only lives in the file is invisible to Gradle, and the build
+then fails *after* the JS is bundled), and it runs the preflight first.
 
 `--local` compiles in a temp directory and writes `build-<epoch>.apk` into the repo root. The
 compile stays here on purpose: it is faster, and the whole toolchain under our control.
