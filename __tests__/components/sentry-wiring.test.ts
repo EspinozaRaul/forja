@@ -20,6 +20,7 @@ const METRO = path.join(ROOT, 'metro.config.js');
 const CRASH_ROUTE = path.join(ROOT, 'app', 'debug', 'crash.tsx');
 const PREFLIGHT = path.join(ROOT, 'scripts', 'check-signing.sh');
 const PACKAGE = path.join(ROOT, 'package.json');
+const APP_JSON = path.join(ROOT, 'app.json');
 
 const read = (file: string) => fs.readFileSync(file, 'utf8');
 
@@ -72,6 +73,23 @@ describe('Sentry wiring', () => {
   it('declares the SDK as a runtime dependency', () => {
     const pkg = JSON.parse(read(PACKAGE));
     expect(pkg.dependencies['@sentry/react-native']).toBeTruthy();
+  });
+
+  it('names the Sentry project in the build config, and no DSN', () => {
+    const app = JSON.parse(read(APP_JSON));
+    const plugin = (app.expo.plugins as unknown[][]).find(
+      (entry) => Array.isArray(entry) && String(entry[0]).startsWith('@sentry/react-native'),
+    );
+    expect(plugin).toBeTruthy();
+
+    const options = (plugin?.[1] ?? {}) as Record<string, unknown>;
+    // The upload step needs to know where to send the maps; these two are not secrets.
+    expect(options.organization).toBe('forja-s4');
+    expect(options.project).toBe('forja');
+    // The DSN is injected per build (S5): committing one here would publish it, and this
+    // repository is public.
+    expect(options.dsn).toBeUndefined();
+    expect(read(APP_JSON)).not.toMatch(/ingest\.sentry\.io/);
   });
 
   it('reads the SDK from one entry point, so the redaction cannot be bypassed', () => {

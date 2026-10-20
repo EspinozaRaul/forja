@@ -81,7 +81,15 @@
           }
         }
       ],
-      "@sentry/react-native"
+      [
+        "@sentry/react-native/expo",
+        {
+          "url": "https://sentry.io/",
+          "organization": "forja-s4",
+          "project": "forja",
+          "note": "The auth token comes from SENTRY_AUTH_TOKEN in .env.local, never from this file."
+        }
+      ]
     ],
     "extra": {
       "router": {},
