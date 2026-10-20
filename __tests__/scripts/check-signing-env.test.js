@@ -280,6 +280,17 @@ describe('check-signing.sh --apk: is the reporter inside the bundle?', () => {
     expect(output).not.toContain('the bundle carries the crash reporter');
   });
 
+  it('still finds the reporter in a bundle the size of a real one', () => {
+    // Regression: this check was written with `grep -q` under `set -o pipefail`. On a real
+    // 96 MB bundle the quiet grep exits on the first match, `unzip` dies of SIGPIPE, the
+    // pipeline reports 141, and the check announced "no DSN" about an APK that had four.
+    // A small fixture reads to completion and hides it, so the padding is the point.
+    const apk = fakeApk(
+      'var dsn="https://key@o1.ingest.us.sentry.io/2";\n' + 'x'.repeat(2 * 1024 * 1024),
+    );
+    expect(run(apk, CONFIGURED)).toContain('the bundle carries the crash reporter');
+  });
+
   it('says nothing about crash reporting when no DSN is configured', () => {
     // An A/B against an APK built before the reporter existed must still be checkable.
     const apk = fakeApk('var dsn="https://key@o1.ingest.us.sentry.io/2";');

@@ -106,6 +106,9 @@ describe('Sentry wiring', () => {
     // `fail`, not `warn`: an APK with no DSN is indistinguishable from a working one
     // until the crash that never arrives.
     expect(source).toMatch(/fail "EXPO_PUBLIC_SENTRY_DSN is unset/);
+    // The upload step is wired now, so a missing token is not a warning: the Gradle step would
+    // fail the build anyway, and skipping it ships stacks nobody can read.
+    expect(source).toMatch(/fail "SENTRY_AUTH_TOKEN is unset/);
   });
 
   it('lets a build without crash reporting through only when it is said out loud', () => {

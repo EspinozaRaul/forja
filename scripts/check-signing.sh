@@ -93,8 +93,13 @@ verify_apk() {
   # warning rather than a failure because an A/B against an older APK (built before the
   # reporter existed) is a legitimate thing to install, and this mode is also used for that.
   if [ -n "$(resolve_env_var EXPO_PUBLIC_SENTRY_DSN)" ]; then
-    if unzip -p "$apk" assets/index.android.bundle 2>/dev/null | grep -q 'sentry\.io'; then
-      pass "the bundle carries the crash reporter (the DSN was inlined at build time)"
+    # Counted, not `grep -q`: with `set -o pipefail` a quiet grep exits on the first match,
+    # `unzip` dies of SIGPIPE, and the pipeline reports 141 — so the check said "no DSN" about
+    # an APK that carried four. Only a real 96 MB bundle reproduced it; a tiny fixture cannot.
+    local markers
+    markers=$(unzip -p "$apk" assets/index.android.bundle 2>/dev/null | grep -ac 'sentry\.io' || true)
+    if [ "${markers:-0}" -gt 0 ]; then
+      pass "the bundle carries the crash reporter ($markers line(s) matched; the DSN was inlined at build time)"
     else
       warn "the bundle has no Sentry DSN — this APK reports nothing (expected for a build from before v1.0.14)"
     fi
@@ -266,16 +271,20 @@ PY
     fail "EXPO_PUBLIC_SENTRY_DSN is unset — the build would ship with crash reporting silently off (add it to .env, or set FORJA_ALLOW_NO_SENTRY=1 on purpose)"
   fi
 
-  # 8. source maps. Without the token the upload is skipped and every stack arrives minified,
-  # which is the R8 wound of 2026-09-13 all over again. It is a warning while the upload step
-  # itself is not wired yet (task 6 of odd/tasks/app-observability.md); it becomes a failure
-  # on the build that turns the upload on.
+  # 8. source maps. Without the token the Sentry Gradle step fails the build outright (that is
+  # how v1.0.14's first attempt died, five minutes in, with "Auth token is required"), and a
+  # build that skips it ships stacks nobody can read — the R8 wound of 2026-09-13 again.
+  # The upload step is on now that the project is wired, so a missing token stops the build.
+  # `FORJA_ALLOW_NO_SENTRY=1` covers both this and the DSN: one explicit way to say "yes, I
+  # really do want an APK that cannot report".
   local token
   token=$(resolve_env_var SENTRY_AUTH_TOKEN)
   if [ -n "$token" ]; then
     pass "SENTRY_AUTH_TOKEN is set — the build can upload source maps"
+  elif [ "${FORJA_ALLOW_NO_SENTRY:-}" = "1" ]; then
+    warn "SENTRY_AUTH_TOKEN is unset, and FORJA_ALLOW_NO_SENTRY=1 accepts a build whose stacks will not be readable"
   else
-    warn "SENTRY_AUTH_TOKEN is unset — a reported crash will arrive with an unreadable stack"
+    fail "SENTRY_AUTH_TOKEN is unset — the build would ship unreadable stacks (add it to .env.local, or set FORJA_ALLOW_NO_SENTRY=1 on purpose)"
   fi
 }
 
