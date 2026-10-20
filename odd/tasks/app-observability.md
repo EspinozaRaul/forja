@@ -46,7 +46,7 @@ would still be unreadable. The R8 incident of 2026-09-13 is the proof that this 
 | T4 | S6 | Metro config so every bundle carries a debug ID | inline | `257941b` |
 | T5 | S5, S6 | Preflight refusal for a missing DSN; runbook documentation | inline | `c617c3e` |
 | T5b | S5 | Verification round: the entry point narrowed to three functions, and the preflight taught Expo's env precedence | inline | `df712ef`, `76b5402` |
-| T6 | S1, S6 | Sentry project wiring: org/project in the plugin, auth token for the upload. **Waiting on the account data** | inline | — |
+| T6 | S1, S6 | Sentry project wiring: org/project in the plugin, auth token for the upload. **Org and project exist and are configured; the DSN and the token are the owner's to place in `.env` / `.env.local`** | inline | `2802a76`, `ae4b5d1` |
 | T7 | S7 | Device verification: install the build, trigger the crash, read the dashboard. **Waiting on T6 and the phone** | inline | — |
 
 **Review slices.** The code of T2-T5b is `257941b..76b5402` — five commits whose authored size is well
@@ -152,6 +152,24 @@ gap and several advisories, all of which were fixed before the report:
   is the sanctioned path and that is the version the SDK's bundled-native-modules map names.
 - Nothing here is a substitute for the owner's own check: acceptance is the dashboard (S7), and no
   local test can stand in for it.
+
+### L5 — the Sentry account, 2026-10-19
+
+The owner created the organization **`forja-s4`** and the project **`forja`**. Both are now in
+`app.json` as plugin options (`2802a76`), with a guard that fails if `app.json` ever carries a DSN.
+
+**The DSN works, and that was proven before spending a build.** A synthetic event posted straight to
+the project's store endpoint returned `200` and an event id, so the next failure — if there is one —
+belongs to the APK, not to the configuration. The event carries `release: forja@1.0.13+20` and the tag
+`source: preflight-smoke-test`, and it can be deleted from the dashboard.
+
+**The account also found a defect in this change** (`ae4b5d1`): the DSN the project hands out lives on
+`o<org>.ingest.**us**.sentry.io`, and the preflight only accepted `…ingest.sentry.io`. Every build
+would have warned that a correct DSN looked wrong. The check is now `looks_like_sentry_dsn`, which
+accepts any `https://<key>@<host>.sentry.io/<project>` and tests both the accept and the reject side.
+
+Still the owner's to do, because `.env` is a path this session's safety policy keeps read-only: paste
+the DSN line into `.env`, and put the organization auth token in `.env.local`.
 
 ## The gate
 
