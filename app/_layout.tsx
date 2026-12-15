@@ -8,6 +8,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
+import { ReducedMotionConfig, ReduceMotion } from 'react-native-reanimated';
 import { I18nextProvider, useTranslation } from 'react-i18next';
 import i18n from '../lib/i18n';
 import { initSentry, wrapRoot } from '../lib/observability/sentry';
@@ -189,6 +190,9 @@ function FontInitializer({ children }: { children: React.ReactNode }) {
 function RootLayout() {
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+      {/* Follow the OS reduced-motion setting app-wide: system mode disables
+          entering and layout animations when the OS asks for reduced motion. */}
+      <ReducedMotionConfig mode={ReduceMotion.System} />
       <ErrorBoundary>
         <GestureHandlerRootView style={{ flex: 1 }}>
           <KeyboardProvider>

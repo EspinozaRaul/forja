@@ -80,6 +80,8 @@ Contrast is checkable without a device: compute the ratio from the two token val
 large (≥18pt, or ≥14pt bold). Anything that is not text — an icon, a border, a chart line —
 needs 3:1.
 
+**Motion comes from `lib/theme/motion.ts`.** `motion.duration` is the duration scale — `fast` 120, `base` 160, `slow` 220, `list` 300 ms — and `motion.easing` holds the two cubic-bezier curves (`out` `[0.23, 1, 0.32, 1]`, `inOut` `[0.32, 0.72, 0, 1]`). New animation code reads these tokens instead of inventing millisecond values; `ANIMATION_CONFIG` derives its animation durations from them. Reduced motion is honoured app-wide: `<ReducedMotionConfig mode={ReduceMotion.System} />` is mounted once at the app root (`app/_layout.tsx`), so entering and layout animations follow the OS setting without per-component branches.
+
 **`className` is not a styling source in this app.** There is no `babel.config.js` and no
 `metro.config.js`, so NativeWind's runtime never reaches the bundle — `react-native-css-interop`
 appears **zero** times in the exported bundle, against 3534 `node_modules` paths. Every `className`
