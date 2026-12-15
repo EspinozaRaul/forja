@@ -1,5 +1,5 @@
-import { View, Text, TouchableOpacity, AppState, Platform, type AppStateStatus } from 'react-native';
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { View, Text, TouchableOpacity, AppState, type AppStateStatus } from 'react-native';
+import { useState, useEffect, useRef } from 'react';
 import * as Notifications from 'expo-notifications';
 import { useTranslation } from 'react-i18next';
 import { colors, spacing, borderRadius, fonts, fontSizes, borderWidths} from '../lib/theme/tokens';
@@ -12,6 +12,10 @@ import {
   calculateRestRemaining,
 } from '../lib/utils/timer-persistence';
 import { getCachedSettings } from '../lib/utils/settings';
+import {
+  scheduleRestNotification,
+  cancelRestNotification,
+} from '../lib/notifications/rest-notification';
 
 // Configure notification handler
 Notifications.setNotificationHandler({
@@ -46,37 +50,6 @@ function formatCountdown(seconds: number): string {
 
 const PRESET_OPTIONS = TIMER_CONFIG.REST_PRESETS;
 
-// Android 8.0+ requires all notifications to belong to a channel; without an
-// explicit channel with sound, Android falls back to a silent "Miscellaneous"
-// channel. Create one channel for rest-timer alerts and always target it.
-const REST_CHANNEL_ID = 'rest-timer';
-
-async function ensureRestChannel(channelName: string): Promise<void> {
-  if (Platform.OS !== 'android') return;
-  try {
-    await Notifications.setNotificationChannelAsync(REST_CHANNEL_ID, {
-      name: channelName,
-      importance: Notifications.AndroidImportance.HIGH,
-      sound: 'default',
-      vibrationPattern: [...TIMER_CONFIG.VIBRATION_PATTERN],
-    });
-  } catch {
-    // Channel creation is best-effort; scheduling still proceeds on the fallback channel.
-  }
-}
-
-async function requestNotificationPermission(): Promise<boolean> {
-  const { status: existingStatus } = await Notifications.getPermissionsAsync();
-  let finalStatus = existingStatus;
-
-  if (existingStatus !== 'granted') {
-    const { status } = await Notifications.requestPermissionsAsync();
-    finalStatus = status;
-  }
-
-  return finalStatus === 'granted';
-}
-
 export function RestTimer({
   sessionId,
   duration,
@@ -96,7 +69,6 @@ export function RestTimer({
   const endTimestampRef = useRef<number>(0);
   const onCompleteRef = useRef(onComplete);
   const onRestoredRef = useRef(onRestored);
-  const notificationIdRef = useRef<string | null>(null);
   const sessionIdRef = useRef(sessionId);
   const lastRestartKeyRef = useRef<number | null>(null);
 
@@ -113,46 +85,22 @@ export function RestTimer({
     sessionIdRef.current = sessionId;
   }, [sessionId]);
 
-  // Schedule notification when timer starts
-  const scheduleNotification = useCallback(async (endTs: number, label: string) => {
-    // Android 13+ shows the permission prompt only after a channel exists, so
-    // create the channel before requesting permission.
-    await ensureRestChannel(t('restTimer.channelName'));
-
-    const hasPermission = await requestNotificationPermission();
-    if (!hasPermission) return;
-
-    // Cancel any existing notification
-    if (notificationIdRef.current) {
-      await Notifications.cancelScheduledNotificationAsync(notificationIdRef.current);
-    }
-
-    const secondsUntilEnd = Math.max(1, Math.floor((endTs - Date.now()) / 1000));
-
-    const id = await Notifications.scheduleNotificationAsync({
-      content: {
-        title: t('restTimer.finished'),
-        body: t('restTimer.continueBody', { label }),
-        sound: getCachedSettings().soundEnabled,
-        priority: Notifications.AndroidNotificationPriority.HIGH,
-      },
-      trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
-        seconds: secondsUntilEnd,
-        channelId: REST_CHANNEL_ID,
-      },
+  // Schedule notification when timer starts. The pending id is owned by the
+  // rest-notification module so a screen can cancel it without unmounting us.
+  const scheduleNotification = async (endTs: number, label: string) => {
+    await scheduleRestNotification({
+      endTs,
+      channelName: t('restTimer.channelName'),
+      title: t('restTimer.finished'),
+      body: t('restTimer.continueBody', { label }),
+      sound: getCachedSettings().soundEnabled,
     });
-
-    notificationIdRef.current = id;
-  }, [t]);
+  };
 
   // Cancel notification
-  const cancelNotification = useCallback(async () => {
-    if (notificationIdRef.current) {
-      await Notifications.cancelScheduledNotificationAsync(notificationIdRef.current);
-      notificationIdRef.current = null;
-    }
-  }, []);
+  const cancelNotification = async () => {
+    await cancelRestNotification();
+  };
 
   // Clean restart whenever the parent completes another set (restartKey bump).
   // Stays mounted; state survives, so there is no race with AsyncStorage cleanup.
@@ -337,10 +285,7 @@ export function RestTimer({
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
       // Cancel any pending notification to prevent ghost alerts after unmount
-      if (notificationIdRef.current) {
-        Notifications.cancelScheduledNotificationAsync(notificationIdRef.current);
-        notificationIdRef.current = null;
-      }
+      cancelRestNotification();
     };
   }, []);
 

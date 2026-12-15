@@ -35,6 +35,7 @@ import type { SessionExerciseWithSets } from '../../lib/db/queries';
 import { deleteSuperSetMembers } from '../../lib/db/queries';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { useConfirmDialog } from '../../lib/hooks/useConfirmDialog';
+import { cancelRestNotification } from '../../lib/notifications/rest-notification';
 import { useTranslation } from 'react-i18next';
 
 export default function SessionScreen() {
@@ -228,9 +229,13 @@ export default function SessionScreen() {
           thirdLabel: t('session.confirm.saveAndExit'),
           confirmLabel: t('session.confirm.discard'),
           onCancel: () => {},
-          onThird: () => { router.back(); },
+          onThird: () => {
+            cancelRestNotification();
+            router.back();
+          },
           onConfirm: async () => {
             await deleteSession.mutateAsync(sessionId);
+            await cancelRestNotification();
             router.back();
           },
           destructive: true,
@@ -362,6 +367,9 @@ export default function SessionScreen() {
     try {
       await haptics.heavy();
       await deleteSession.mutateAsync(sessionId);
+      // The screen may stay mounted if the router restores this route, so the
+      // pending rest alert is cancelled here as well as on unmount.
+      await cancelRestNotification();
       router.back();
     } catch {
       await haptics.error();
@@ -376,6 +384,10 @@ export default function SessionScreen() {
         id: sessionId,
         data: { duration: elapsedSeconds },
       });
+      // `router.push` keeps this screen mounted in the stack, so `RestTimer`
+      // never unmounts; without this explicit cancel the pending rest alert
+      // fires minutes later with no session open.
+      await cancelRestNotification();
       router.push(`/session/history/${sessionId}`);
     } catch {
       await haptics.error();
