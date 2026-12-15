@@ -1,5 +1,6 @@
 import { Text } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
+import * as Sentry from '@sentry/react-native';
 import i18n from '../../lib/i18n';
 import { ErrorBoundary } from '../../components/ErrorBoundary';
 
@@ -24,6 +25,8 @@ describe('ErrorBoundary', () => {
   let consoleError: jest.SpyInstance;
 
   beforeEach(() => {
+    // The mock's call log is per file, and every crash test below crosses the boundary.
+    jest.clearAllMocks();
     consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
   });
 
@@ -85,5 +88,26 @@ describe('ErrorBoundary', () => {
     );
 
     expect(screen.queryByText('AFTER_CRASH')).toBeNull();
+  });
+
+  it('reports a render crash to the crash reporter, with the component stack', async () => {
+    (globalThis as { __DEV__?: boolean }).__DEV__ = false;
+    const captureException = jest.mocked(Sentry.captureException);
+
+    await render(
+      <ErrorBoundary>
+        <Boom />
+      </ErrorBoundary>
+    );
+
+    // A crash React caught never reaches the SDK's native handler, so if the boundary does
+    // not report it, the most common hard failure in this app stays invisible.
+    expect(captureException).toHaveBeenCalledTimes(1);
+    const [error, context] = captureException.mock.calls[0];
+    expect((error as Error).message).toBe('INTERNAL_MARKER boom');
+    expect(
+      (context as { contexts: { react: { componentStack: string } } }).contexts.react
+        .componentStack,
+    ).toEqual(expect.any(String));
   });
 });

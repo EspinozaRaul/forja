@@ -375,7 +375,8 @@
     "dangerZone": "Danger Zone",
     "deleteAccount": "Delete account",
     "deleteAccountConfirm": "Permanently delete your account? All your data, workouts, and settings will be erased. This action cannot be undone.",
-    "deleteAccountDescription": "Permanently delete your account and all associated data."
+    "deleteAccountDescription": "Permanently delete your account and all associated data.",
+    "buildVersion": "Version {{version}} (build {{build}})"
   },
   "tabs": {
     "home": {
@@ -741,6 +742,11 @@
       "label": "Partial",
       "description": "Partial reps with limited range",
       "unitLabel": "Partial"
+    },
+    "linear": {
+      "label": "Linear",
+      "description": "No method: a plain set",
+      "unitLabel": "Set"
     }
   },
   "timer": {

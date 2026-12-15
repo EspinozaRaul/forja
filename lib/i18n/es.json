@@ -576,6 +576,11 @@
       "label": "Parcial",
       "description": "Repeticiones parciales con rango limitado",
       "unitLabel": "Parcial"
+    },
+    "linear": {
+      "label": "Lineal",
+      "description": "Sin método: la serie normal",
+      "unitLabel": "Serie"
     }
   },
   "exercisePicker": {
@@ -845,6 +850,7 @@
     "vibration": "Vibración",
     "vibrationDescription": "Vibración al tocar.",
     "weightUnit": "Unidad de peso",
-    "weightUnitDefault": "Predeterminada para ejercicios nuevos."
+    "weightUnitDefault": "Predeterminada para ejercicios nuevos.",
+    "buildVersion": "Versión {{version}} (compilación {{build}})"
   }
 }

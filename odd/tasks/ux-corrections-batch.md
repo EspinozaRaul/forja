@@ -2,7 +2,8 @@
 
 **Workflow**: ODD (Organic Driven Development)
 **Scope**: Forja application code (`app/`, `components/`, `lib/`, `docs/`)
-**Status**: integrated — everything except the items below is merged into `main`, together with the security, timer/db, iOS 27 and action-standard branches, as separate merge commits. Still open here: **T4's runtime verification** (merged and gated, but its data outcome is unobserved), **T5's visual reproduction**, **T7's product decision**, and **Obs-06** — of which **B3 is now closed** (the custom-rest dialog, `a64bca9`) and **B2 remains** (the bottom sheets). **All of it is pushed**: `main` is at `893eda8` and 0/0 with `origin/main`.
+**Status**: integrated — everything except the items below is merged into `main`, together with the security, timer/db, iOS 27 and action-standard branches, as separate merge commits. Still open here: **T4's runtime verification** (merged and gated, but its data outcome is UNVERIFIED from this repo), **T5's visual reproduction** (UNVERIFIED from this repo), and **T7's product decision** (UNVERIFIED from this repo). Closed: **B3** (`a64bca9`), **B2** (`086f85c3`, merged in `30a7e89`), and **Obs-06** (merged as `d481482`, all seven slices). **All of it is pushed**: `main` is at `9cdc7bc` and 0/0 with `origin/main`.
+Verificado 2026-12-14 (measured 2026-12-14): `086f85c3` (2026-09-21) está en `main` vía `30a7e89`; `main` está en `9cdc7bc` (2026-09-28) e igual a `origin/main`.
 
 ---
 

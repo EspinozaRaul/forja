@@ -44,6 +44,10 @@ export default function SessionScreen() {
   const userId = useCurrentUserId();
   const insets = useSafeAreaInsets();
   const isKeyboardVisible = useKeyboardState((state) => state.isVisible);
+  // The action bar is a sibling of the scroll view and is glued to the keyboard, so the scroll
+  // has to leave room for it: the bar's height changes with the keyboard (its bottom padding
+  // drops while typing), so it is read from `onLayout` instead of hardcoded.
+  const [actionBarHeight, setActionBarHeight] = useState(0);
   const sessionId = parseInt(id, 10);
   const { t, i18n } = useTranslation();
 
@@ -661,7 +665,7 @@ export default function SessionScreen() {
       <KeyboardAwareScrollView
         style={{ flex: 1, backgroundColor: colors.bg.primary }}
         keyboardShouldPersistTaps="handled"
-        bottomOffset={spacing.md + spacing.sm}
+        bottomOffset={spacing.md + spacing.sm + actionBarHeight}
       >
         <View style={{ padding: spacing.md }}>
           {/* flexWrap lets the add control drop to its own line when it no longer
@@ -744,7 +748,12 @@ export default function SessionScreen() {
       </KeyboardAwareScrollView>
 
       {/* Bottom — fixed: rest timer + end session */}
-      <KeyboardStickyView style={{ backgroundColor: colors.bg.card, borderTopWidth: 1, borderTopColor: colors.border.primary, paddingBottom: insets.bottom + (isKeyboardVisible ? 0 : spacing.sm) }}>
+      <KeyboardStickyView
+        onLayout={(event) => {
+          const height = Math.round(event.nativeEvent.layout.height);
+          setActionBarHeight((current) => (current === height ? current : height));
+        }}
+        style={{ backgroundColor: colors.bg.card, borderTopWidth: 1, borderTopColor: colors.border.primary, paddingBottom: insets.bottom + (isKeyboardVisible ? 0 : spacing.sm) }}>
         <View style={{ paddingHorizontal: spacing.md, paddingTop: showRestTimer ? spacing.xs : 0 }}>
           {showRestTimer && restExerciseName ? (
             <Text style={{ fontSize: fontSizes.xs, fontFamily: fonts.body, color: colors.text.secondary, marginBottom: spacing.xs, textAlign: 'center' }}>

@@ -266,7 +266,14 @@ describe('sync transaction atomicity for the converted callbacks (expo-sqlite dr
       const offset = pairId - (1 * 1000000 + 2 * 1000);
       expect(offset).toBeGreaterThanOrEqual(0);
       expect(offset).toBeLessThan(1000);
-      expect(before % 1000).toBeLessThanOrEqual(after % 1000);
+      // The stamp is `Date.now() % 1000`, so it lands in the second the call ran in. Comparing
+      // the two remainders only works while they share a second: at `before % 1000 === 999` and
+      // `after % 1000 === 0` the clock never went back, the modulus wrapped, and the assertion
+      // failed about one run in sixteen. Pin the stamp to the real window instead, across the
+      // boundary: it is the wall-clock millisecond at which the pair id was generated.
+      const base = Math.floor(before / 1000) * 1000;
+      const generatedAt = [base + offset, base + 1000 + offset];
+      expect(generatedAt.some((ms) => ms >= before && ms <= after)).toBe(true);
 
       expect(pairIdOf(1)).toBe(pairId);
       expect(pairIdOf(2)).toBe(pairId);

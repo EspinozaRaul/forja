@@ -1,7 +1,11 @@
 # Forja — Roadmap y estado
 
-> Last updated: 2026-09-27
-> Status: `origin/main` is at `af8c436`; the 2026-09-20 session's fourteen units, the six-unit technical batch and the second eight-unit technical batch are all in `main`, and the database-integrity work is published as **PR #1** and not yet merged, with a decision list still open
+> Last updated: 2026-10-19
+> Status: `main` and `origin/main` are at `9cdc7bc`, with **PRs #1–#10 merged**. The current work is
+> a stack of three local branches whose top is `feat/sentry-observability`: **41 commits ahead of
+> `main`, unpushed, and with no pull request**. Its gate is `npx tsc --noEmit` exit 0 and `npx jest`
+> **77 suites / 676 tests**. The only open item from that slice is the device check of crash
+> reporting (S7).
 
 This file is the handoff for the next session. It says what is done, what is pending, and what is
 worth checking. The standard for building screens lives in `docs/ui-standard.md`; `AGENTS.md`
@@ -9,7 +13,56 @@ points there.
 
 ---
 
-## 0. This session (2026-09-20) — read this first
+## 0. Current state (2026-10-19) — read this first
+
+**The refs, measured today.** `main` and `origin/main` are both at `9cdc7bc`, and everything GitHub has
+merged is on it: **PR #1** (`92264cb`, referential integrity and atomic transactions) plus **PRs
+#2–#10** (the frozen schema contract, the identity layer in four parts, uuid unique indexes, drizzle
+parity, the legibility floor, and large text). The 2026-09-27 entry below says PR #1 is not merged;
+that was true when it was written and is wrong now.
+
+**The work in flight is a stack of three local branches, and only the bottom one is pushed.**
+
+| Branch | Ahead of `main` | Pushed | Suite |
+| --- | --- | --- | --- |
+| `fix/release-v1.0.8` | 2 | yes, `origin/fix/release-v1.0.8` | not measured here |
+| `fix/modal-scroll-and-actions` | 26 | no | not measured here |
+| `feat/sentry-observability` | 41 | **no** | **77 suites / 676 tests** |
+
+They are cumulative — `fix/release-v1.0.8` ⊂ `fix/modal-scroll-and-actions` ⊂
+`feat/sentry-observability` — so merging the top one lands all 41 commits. It has **no pull request**
+and no remote branch: nothing above `main` has been reviewed or backed up on GitHub.
+
+**What those 41 commits hold**, oldest first:
+
+1. **The R8 post-mortem.** Every APK since 2026-09-13 shipped with R8 on and did not open (`4b6c399`).
+   The revert made the app open again, and a second, independent defect surfaced: `CREATE_TABLES_SQL`
+   ran before the schema migrations, so any database created before the identity layer failed with
+   `no such column: uuid` (`92c1fc2`).
+2. **The device round, v1.0.8 → v1.0.11 (code 12 → 18).** The start-session dialog's dead scroll,
+   fixed at the right layer (`3f2af42`, `829040e`, `5cee555`); the version footer in Settings, so the
+   phone can name its own build (`a85ee64`); the intensity control coming back, and a way to return
+   to Linear (`3a44ced`); "Continuar última" no longer resurrecting a deleted set (`e165a05`); one
+   open delete action at a time (`69e3061`); and the keyboard fix, **reverted** because it added an
+   endless scroll past the last exercise (`d0347ff`, `23ad5ec`).
+3. **The screen-reading helpers**, moved out of `/tmp` into the repo, plus an idle-state failure that
+   made a dead screen read as a stale dump (`a27bfad`, `57e9f79`).
+4. **Observability (Sentry), v1.0.14 build 22.** Errors only (`tracesSampleRate: 0`), no PII, the
+   installed build named as `release`, a preflight that refuses a DSN-less build, source maps uploaded
+   in the release build, and an artifact check that says whether the reporter is inside the bundle
+   (`257941b` … `7b30996`). Detail and evidence: `odd/tasks/app-observability.md`, entries `L5`–`L7`.
+
+**What is still open here:** S7, the only thing that counts — install v1.0.14 (code 22), trigger a
+deliberate crash, and read the event in the dashboard. Nothing else in this slice is verified by a
+device.
+
+**The release surface.** GitHub's newest release is **v1.0.11 (code 18)**. `app.json` says `1.0.14` /
+`versionCode 22`, and the code 20 and 22 builds exist only as local APKs. No tag and no GitHub release
+exists for v1.0.12–v1.0.14.
+
+---
+
+## 0a. Session 2026-09-20 — what that session landed
 
 Fourteen units were merged into `main` this session, each one gated by `npx tsc --noEmit` and
 `npx jest`. The suite went from **17 suites / 138 tests** on `616a25a` to **25 / 220** here, and the
@@ -36,6 +89,10 @@ where `origin/main` is now. The database-integrity work — N1's inert cascades 
 transactions, plus the harness-fidelity follow-up and a version-gated startup cleanup — is published as
 **PR #1** (`fix/db-integrity-foreign-keys`) and is **not merged**; merging it is the user's
 decision. Its own gate is `npx tsc --noEmit` exit 0 with `npx jest` **39 suites / 374 tests**.
+
+> *Correction, 2026-10-19: PR #1 was merged on 2026-09-27 as `92264cb`, and `origin/main` has since
+> moved from `af8c436` to `9cdc7bc` through PRs #2–#10. This paragraph is kept as it was written; §0
+> is the current state.*
 
 ### Landed this session
 
@@ -230,6 +287,44 @@ Still true and unrelated to the keystore: `npx expo prebuild` **clears** `androi
 prints "Clearing android, ios"); it does not sync. Both are gitignored, so there is no repo diff, but
 anything hand-edited inside them is gone.
 
+### Resolved — v1.0.7 (the R8 pre-release) breaks on the device (2026-09-29)
+
+**The device test that item 1 of "Pending — your hands" asked for came back negative: v1.0.7
+installs and then shows the database-failure screen, so the app never reaches a screen.** The build
+under test is the published one, identified against this file's own recorded hash instead of by
+filename:
+
+- `build-1789353271236.apk` →
+  `sha256 = 3116c29aa556fada55adb9391db0e49808c1881929c31e053f8be9858e6b96e2`, the v1.0.7 asset hash
+  recorded in the keystore section above. `aapt2` reports `versionCode 5`, `versionName 1.0.7`,
+  82.4 MiB — the 82.5 MB of the release table.
+- The JS is **not** the variable: `assets/index.android.bundle` is byte-identical in v1.0.6
+  (`build-1789352343523.apk`) and v1.0.7 —
+  `sha256 = 23898b93f64fd3e50ab0d7f63fb2455da204bff7c0c5a3ae9e36688e2d670d01` in both. Between those two
+  commits only `app.json` changed: `fa73a99` added `enableMinifyInReleaseBuilds` +
+  `enableShrinkResourcesInReleaseBuilds`.
+- So the regression sits in the R8-minified native layer. **The exact break is still unproven**:
+  neither the device's `logcat` nor the R8 `mapping.txt` exists (section 4 already records that the
+  mapping dies with EAS's temp directory), and no emulator is installed locally to reproduce it.
+
+**Response, following the pre-recorded decision in item 1: the R8 commit is reverted.** `app.json`
+drops both flags and `expo.version` goes 1.0.7 → 1.0.8. `android/gradle.properties` was flipped to
+`false` by hand as well, because a stale generated copy would otherwise keep R8 on for a local
+`./gradlew assembleRelease`.
+
+**Still unverified:** whether v1.0.8 starts on the phone. If it does, R8 is confirmed and the flags
+stay off until someone adds keep rules and re-verifies on a device. If it does not, the fault is the
+database the phone already has rather than the build, and the next step is `logcat` on the device.
+
+**Found while diagnosing it, and closed with it:** that failure screen styled itself with
+`className`, which is inert in this app — no `babel.config.js` and no `metro.config.js`, so NativeWind
+never reaches the bundle (`react-native-css-interop` appears 0 times in the exported bundle against
+3534 `node_modules` paths). The message rendered at the top-left, on the Android window background,
+under the status bar. The screen is now `<Screen>` + `<EmptyState>` over the token layer, the failure
+is logged in every build instead of only under `__DEV__` (with a test whose negative control fails
+when the guard comes back), and `docs/ui-standard.md` §4 names the trap. **Still open:** the other 25
+`className` props in 8 files are dead and remain backlog.
+
 ### Still unverified
 
 1. **The Supabase redirect allowlist must cover `forja://reset-password`.** No repo file can prove
@@ -259,19 +354,21 @@ anything hand-edited inside them is gone.
 | Hygiene | `.bak` (1211 lines), 29 unused imports, 23 dead constants/tokens, 99 dead i18n keys removed; the parity guard now catches more (525 → 562 keys) | Commit `f31106e`, and the missing `session.exerciseCount` it found |
 | Visible quality | `QueryState` for loading/failure/empty with retry on 17 screens; contrast brought to AA with role tokens (`text.onAccent`, `errorStrong`); 124 unlabelled interactive elements → 0, plus every TextInput | `QueryState.test.tsx`, `interactive-elements.test.ts`, measured contrast pairs |
 | Animations | 1324 exercise GIFs converted to MP4 (122.8 MB → 10.7 MB), bundled so they work offline, no longer dependent on a third-party GitHub repo | `scripts/convert-exercise-gifs.sh`, the guard test, and the APK contents |
-| Release | `preview` now increments the version code (root cause of 21 APKs all reporting `versionCode=2`); x86/x86_64 native libs dropped; R8 enabled; releases published | `aapt2`/`apksigner` on the artifact: 145 MB → 93.5 MB → 82.5 MB, certificate unchanged |
+| Release | `preview` now increments the version code (root cause of 21 APKs all reporting `versionCode=2`); x86/x86_64 native libs dropped; R8 enabled in v1.0.7 and **reverted in v1.0.8** after it broke at runtime on the device; releases published | `aapt2`/`apksigner` on the artifact: 145 MB → 93.5 MB → 82.5 MB, certificate unchanged; the v1.0.7 break: a byte-identical JS bundle against v1.0.6, and the device screen |
 
-Current state (2026-09-17), per branch:
+Current state (2026-10-19), per branch. This replaces the 2026-09-17 table this section used to
+carry, whose numbers belong to `main` at `616a25a`:
 
 | Branch | Suite | Notes |
 | --- | --- | --- |
-| `main` @ `616a25a` | 17 suites / 138 tests | unchanged |
-| `fix/timer-restore-and-exercise-repair` | 19 suites / 147 tests | 3 commits, unpushed |
-| `fix/security-hardening-batch` | 19 suites / 152 tests | 3 commits, unpushed |
+| `main` @ `9cdc7bc` | not re-measured here; last recorded was 39 / 374 before PRs #2–#10 merged | PRs #1–#10 merged; agrees with `origin/main` |
+| `fix/release-v1.0.8` | not measured | 2 commits ahead, pushed |
+| `fix/modal-scroll-and-actions` | not measured | 26 commits ahead, unpushed |
+| `feat/sentry-observability` | **77 suites / 676 tests** | 41 commits ahead, unpushed, no PR |
 
-`npx tsc --noEmit` is clean on every branch. The working tree is **not** clean: `docs/audits/`,
-`odd/` and `.pi/gentle-ai/` are untracked, and each branch carries its own untracked `odd/tasks/*.md`.
-The two branches are split on purpose — together their diffs exceed the 400-line review threshold.
+`npx tsc --noEmit` is exit 0 on `feat/sentry-observability` and its working tree is clean. The stack is
+cumulative, so the top branch's suite is the meaningful number; the lower branches were not checked
+out and measured.
 
 ---
 
@@ -301,13 +398,41 @@ The two branches are split on purpose — together their diffs exceed the 400-li
 
 ## 3. Pending — your hands
 
-1. **Test v1.0.7 on the phone** (the R8 pre-release). If it holds up, say so and it gets promoted to
-   Latest; if something breaks, revert the R8 commit and rebuild. Checklist is in the release notes.
-2. **Run the three SQL scripts in Supabase**, in the order the schema file's own header documents
-   (`supabase-schema.sql` → `create-delete-account-rpc.sql` → `import-exercises.sql`), then the three
-   control queries. Nothing has ever been executed, so the first run is the real verification.
+1. ~~**Test v1.0.8 on the phone**~~ — **done, and it failed twice before it worked.** v1.0.7 was
+tested on 2026-09-29 and failed; the R8 revert alone did not fix it either, because the build that
+reached the phone (`code 12`) still showed the database-failure screen. The real cause was a
+**second, independent defect**: `initializeDatabase` ran `CREATE_TABLES_SQL` before
+`runSchemaMigrations`, and the DDL's nine `CREATE UNIQUE INDEX ... (uuid)` statements ran before the
+ALTER that adds `uuid` — on any database created before the identity layer that is
+`no such column: uuid`, and the app never starts. **v1.0.8 (code 13) opened on the phone, the old
+database migrated, and the data was there.** Sequence, hashes and releases: "Resolved — v1.0.7 (the
+R8 pre-release) breaks on the device", `v1.0.8` → `v1.0.8-db-startup`; then `v1.0.8-modal` and
+`v1.0.8-modal-scroll` for the start-session dialog.
+**The scroll question closed on 2026-10-03, by measurement instead of argument.** Wireless
+debugging (`adb pair`, then mDNS — no cable needed) put this phone on the machine, and the dialog
+was driven from here: `adb shell input swipe` inside the scrollable node moved the list, in **both
+code 15 and code 16**. So the fix works and code 15 did fix it; the build described as broken was
+**code 14**, which is what `adb shell dumpsys package` showed (`versionCode=15`,
+`lastUpdateTime=2026-10-01 12:49:14`). **v1.0.9 (code 16)** carries the same fix plus the version
+footer in Settings, and is published. Method, obstacles and the one hypothesis left open:
+`odd/tasks/app-observability.md`.
+2. **Supabase: the tables are up, but the server is NOT ready to sync.** Measured from this machine
+   on 2026-09-29 with the anon key (read-only, RLS-respecting): 3 categories, **1324** shared
+   exercises, `sessions` and `progress_photos` return 0 rows for anon (RLS denying by default), and
+   `delete_user_account` refuses an anonymous caller with `P0001`. So the three scripts *were* run —
+   the old claim that nothing had ever been executed was wrong. **What is missing is the identity
+   layer**: the deployed tables have no `uuid`, no `updated_at` and no `deleted_at` (Postgres 42703
+   on every one of them), so an upsert-by-uuid, a newest-wins conflict and a delete that does not
+   resurrect have nothing to stand on. That migration is the first work unit of the sync; it needs
+   the SQL editor (no service key or `psql` on this machine), and it touches nine tables plus the
+   nine unique indexes. Detail in `odd/tasks/supabase-sync.md`.
 3. **The two-account test** for the isolation work: sign in as A, log something, sign out, sign in as
    B, confirm B sees nothing of A's. It needs a second email account.
+4. **The unmerged branches — now a stack of three, not two.** `fix/release-v1.0.8` (2 commits,
+   pushed), `fix/modal-scroll-and-actions` (26, unpushed) and `feat/sentry-observability` (41,
+   unpushed, no PR) are cumulative, so only the top one has to merge. `main` is at `9cdc7bc` and
+   GitHub's newest release is v1.0.11 (code 18), although the local builds reached code 22. Opening
+   the PR and merging are the owner's call.
 
 ---
 
@@ -315,9 +440,12 @@ The two branches are split on purpose — together their diffs exceed the 400-li
 
 Ordered by what I would do first.
 
-1. **Observability: there is none.** No Sentry, no Crashlytics, and the local build's `mapping.txt`
-   is deleted with EAS's temp directory. A crash on someone else's phone leaves no trace, and R8
-   obfuscation makes any stack they could send unreadable. This is the biggest operational hole left.
+1. **Observability — built on `feat/sentry-observability`, not merged, not device-verified.** No
+   Crashlytics and no second dashboard; Sentry only, errors only, with redaction and the installed
+   build as `release`. The preflight refuses a DSN-less build, and the artifact check proves the
+   reporter is inside the bundle (`257941b`, `c617c3e`, `df712ef`, `76b5402`, `2802a76`, `ae4b5d1`,
+   `c10a545`, `cabf3c0`, `7b30996`). **Still open: S7** — install v1.0.14 (code 22), crash it, read the
+   dashboard. The branch has no PR, so none of this is on `main`.
 2. **`deleteSession`'s transaction is fixed; N2, its five siblings, are not.** `deleteSession` is now
    atomic (`392e7d3`), and the original framing here was wrong: its three deletes run children-first,
    so nothing is orphaned. The residue of a mid-sequence failure is a **half-deleted session** — a
@@ -329,7 +457,7 @@ Ordered by what I would do first.
    transaction. Their `async` callbacks hit the trap `deleteSession` avoids — the driver commits at
    the first `await`, so later statements run in autocommit. `deleteSession`'s own callback is
    synchronous on purpose (`:518`). Tracked as N2 in `odd/tasks/db-integrity-foreign-keys.md`, and **fixed
-   on `fix/db-integrity-foreign-keys`** (PR #1): `grep -c "async (tx)" lib/db/queries.ts` is now 0.
+   and merged in PR #1** (`92264cb`, 2026-09-27): `grep -c "async (tx)" lib/db/queries.ts` is now 0.
 3. **Sequential writes in a loop**: `app/routine/[id].tsx:220-230` awaited `createSet` per set, so
    materialising a routine was O(exercises × sets) round trips. It now fans them out through one
    `Promise.all` (`7338fcd`), matching the session and home paths. That is **fan-out, not batching**:
@@ -382,9 +510,10 @@ cross-system identity layer (`uuid`, `updated_at`, `deleted_at`), which this lis
     delete an exercise cited only by routines that no longer exist. And **three confirmation strings
     are false** today, not one: the exercise and superset deletes promise *"Se eliminan sus series"*,
     and the folder delete promises the routines are merely unlinked. Full map, the two premises
-    verified before coding, and the unit split: `odd/tasks/db-integrity-foreign-keys.md`. **Fixed on
-    `fix/db-integrity-foreign-keys`** (PR #1): the pragma is enabled at module scope, the four orphan kinds
-    are cleaned once per database, and the three confirmation strings this entry lists now tell the truth.
+    verified before coding, and the unit split: `odd/tasks/db-integrity-foreign-keys.md`. **Fixed and
+    merged in PR #1** (`92264cb`, 2026-09-27): the pragma is enabled at module scope, the four orphan
+    kinds are cleaned once per database, and the three confirmation strings this entry lists now tell
+    the truth.
 
 ---
 
@@ -441,13 +570,21 @@ cross-system identity layer (`uuid`, `updated_at`, `deleted_at`), which this lis
    outcome; that is the policy, and it is implemented. `role="header"` has **zero** occurrences and
    no candidate list, so adding one would be a new convention with no rule to violate. Do not
    re-open this item without a named site that fails.
+7. **Local build artifacts are accumulating outside git — 4.1 GB of them.** The repo root holds **36
+   `build-*.apk`** files totalling 4.1 GB. They are ignored by `*.apk` (`.gitignore:54`), so they are
+   local garbage, not history. Separately, `releases/` is a **nested clone of a different repository**
+   (`fitness-tracker-releases`), containing a 125 MB `fitness-tracker.apk` from August 2; it is ignored
+   too (`.gitignore:61`) and is not a submodule, so nothing tracks it. Neither is a defect; both are
+   worth a cleanup decision, and the nested repo is worth knowing about before anyone runs a blanket
+   `git status`-driven sweep from the root.
 
 ---
 
 ## 6. How this repo works (for the next session)
 
-- **Gate**: `npx tsc --noEmit` clean and `npx jest` green (25 suites / 220 tests on `main` after this
-  session's fourteen units, from 17 / 138 at `616a25a`) before anything is called done.
+- **Gate**: `npx tsc --noEmit` clean and `npx jest` green before anything is called done. Measured on
+  the current branch on 2026-10-19: exit 0 and **77 suites / 676 tests**. The `25 / 220` and `17 / 138`
+  this line used to carry belong to the 2026-09-20 session and are history.
 - **Tests that prove things**: every security fix in this session shipped with a negative control —
   reintroduce the bug, watch the test fail, restore it. A test that cannot fail proves nothing.
 - **Verify before committing**, and never let a commit depend on a script that can abort before

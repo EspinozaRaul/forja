@@ -6,7 +6,7 @@ interface InputProps extends TextInputProps {
   error?: string;
 }
 
-export function Input({ label, error, className = '', ...props }: InputProps) {
+export function Input({ label, error, ...props }: InputProps) {
   const inputStyle = {
     backgroundColor: colors.bg.elevated,
     borderWidth: borderWidths.thin,
@@ -20,7 +20,7 @@ export function Input({ label, error, className = '', ...props }: InputProps) {
   };
 
   return (
-    <View style={{ marginBottom: spacing.md }} className={className}>
+    <View style={{ marginBottom: spacing.md }}>
       {label && (
         <Text style={{ fontSize: fontSizes.sm, fontFamily: fonts.bodyMedium, color: colors.text.secondary, marginBottom: spacing.sm }}>{label}</Text>
       )}

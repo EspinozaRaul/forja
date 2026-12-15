@@ -27,17 +27,16 @@ export function EmptyState({ icon, title, message, action }: EmptyStateProps) {
       ? <Ionicons name={icon as keyof typeof Ionicons.glyphMap} size={48} color={colors.text.muted} />
       : icon;
   return (
-    <View 
-      style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.xxl, paddingHorizontal: spacing.lg, backgroundColor: colors.bg.primary }} 
-      className="flex-1 items-center justify-center py-12 px-6 bg-dark-bg"
+    <View
+      style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.xxl, paddingHorizontal: spacing.lg, backgroundColor: colors.bg.primary }}
       accessible={true}
       accessibilityRole="text"
       accessibilityLabel={`${title}${message ? `. ${message}` : ''}`}
     >
-      {iconNode && <View style={{ marginBottom: spacing.md }} className="mb-4">{iconNode}</View>}
-      <Text style={{ fontSize: fontSizes.lg, fontFamily: fonts.bodySemiBold, color: colors.text.secondary, marginBottom: spacing.sm }} className="text-lg font-semibold text-dark-text-secondary mb-2">{title}</Text>
+      {iconNode && <View style={{ marginBottom: spacing.md }}>{iconNode}</View>}
+      <Text style={{ fontSize: fontSizes.lg, fontFamily: fonts.bodySemiBold, color: colors.text.secondary, marginBottom: spacing.sm }}>{title}</Text>
       {message && (
-        <Text style={{ fontSize: fontSizes.md, fontFamily: fonts.body, color: colors.text.muted, textAlign: 'center' }} className="text-sm text-dark-text-muted text-center">{message}</Text>
+        <Text style={{ fontSize: fontSizes.md, fontFamily: fonts.body, color: colors.text.muted, textAlign: 'center' }}>{message}</Text>
       )}
       {action && <View style={{ marginTop: spacing.lg }}>{action}</View>}
     </View>

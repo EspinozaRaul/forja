@@ -1,9 +1,10 @@
 # large-text-strategy
 
-**Status**: **IN PROGRESS — Slice 1 in flight.** This is **Obs-06** from `odd/tasks/ux-corrections-batch.md`
+**Status**: **CLOSED — all seven slices landed and merged into `main` as `d481482`.** This is **Obs-06** from `odd/tasks/ux-corrections-batch.md`
 ("the app has no large-text strategy; non-modal surfaces overflow at accessibility text sizes"), promoted to its own
 unit because the repo already recorded that it "deserves its own decision" — and because a `maxFontSizeMultiplier`
 cap was implemented and reverted once.
+Verificado 2026-12-14 (measured 2026-12-14): merge `d481482` en `main` (rama `feat/large-text`, ya inexistente, 2026-09-28; commits `16f4c56`, `973e432`, `e25145b`, `67ef729`, `af781c9`, `593dc8a`, `bd016d3`).
 
 **Branch**: `feat/large-text` from `main` (`fb58347`'s merge base — confirm at start).
 

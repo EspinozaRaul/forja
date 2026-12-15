@@ -171,8 +171,36 @@ export function SessionExerciseItem({ sessionExercise, sessionId, previousWeight
     setShowIntensityPicker(true);
   };
 
+  // Only one row's delete action may be open at a time. While it is open it covers the row,
+  // and with it the intensity control — which is how the owner came to believe a control he
+  // still had was missing. Opening one closes the rest; see unit 3 of
+  // odd/tasks/session-data-integrity.md.
+  const [openSwipeSetId, setOpenSwipeSetId] = useState<number | null>(null);
+  const swipeProps = (setId: number) => ({
+    isSwipeOpen: openSwipeSetId === setId,
+    onSwipeOpen: () => setOpenSwipeSetId(setId),
+    onSwipeClose: () => setOpenSwipeSetId((current) => (current === setId ? null : current)),
+  });
+
   const handleSelectIntensityMethod = (method: IntensityMethod) => {
     if (pendingConversionSetId === null || !pendingConversionSet) return;
+
+    // Back to a plain set. This is the way OUT of every other method, so it runs before any
+    // editor opens and it clears everything a method could have left behind: the drop-group
+    // flag, the partial reps, and the method itself. Without this branch the picker was a
+    // one-way door — and a set holding a value the old `isLinear` gate did not know about lost
+    // the control that would have let it come back. See odd/tasks/intensity-method-lockout.md.
+    if (method === 'linear') {
+      updateSet.mutateAsync({
+        id: pendingConversionSetId,
+        data: { method: 'linear', isDropGroup: false, partialReps: null },
+        sessionExerciseId: sessionExercise.id,
+      });
+      if (dropSetMode === pendingConversionSetId) handleCancelDropSet(pendingConversionSetId);
+      setPendingConversionSetId(null);
+      setPendingConversionSet(null);
+      return;
+    }
 
     // Save method to DB immediately — prevents revert when switching to another set
     const isDropMethod = method === 'dropset' || method === 'rest_pause' || method === 'cluster';
@@ -333,7 +361,7 @@ export function SessionExerciseItem({ sessionExercise, sessionId, previousWeight
           return result;
         });
       }
-    } catch (error) {
+    } catch {
       // On failure, revert to previous state
       if (previousSets) {
         queryClient.setQueryData(queryKey, previousSets);
@@ -811,6 +839,7 @@ export function SessionExerciseItem({ sessionExercise, sessionId, previousWeight
                 }}
                 onDelete={() => handleDeleteSet(set.id)}
                 onChangeMethod={() => handleOpenIntensityPicker(set.id, set)}
+                {...swipeProps(set.id)}
                 unit={unit}
                 previousWeight={previousWeightFor?.(sessionExercise.exerciseId, set.setNumber)?.weight ?? null}
                 previousReps={previousWeightFor?.(sessionExercise.exerciseId, set.setNumber)?.reps ?? null}
@@ -829,6 +858,7 @@ export function SessionExerciseItem({ sessionExercise, sessionId, previousWeight
               onDelete={() => handleDeleteSet(set.id)}
               unit={unit}
               onOpenIntensityPicker={() => handleOpenIntensityPicker(set.id, set)}
+              {...swipeProps(set.id)}
               previousWeight={previousWeightFor?.(sessionExercise.exerciseId, set.setNumber)?.weight ?? null}
               previousReps={previousWeightFor?.(sessionExercise.exerciseId, set.setNumber)?.reps ?? null}
               previousRir={previousWeightFor?.(sessionExercise.exerciseId, set.setNumber)?.rir ?? null}

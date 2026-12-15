@@ -18,7 +18,7 @@ A native mobile fitness tracking app built with Expo SDK 57, React Native, and S
 | Framework | Expo SDK 57 + Expo Router |
 | Database | SQLite via `expo-sqlite` + Drizzle ORM |
 | State | TanStack Query (React Query) |
-| Styling | NativeWind (Tailwind CSS for RN) |
+| Styling | `StyleSheet` + design tokens in `lib/theme/tokens` |
 | Animations | React Native Reanimated |
 | Language | TypeScript (strict) |
 
@@ -82,8 +82,6 @@ fitness-tracker/
 │   │   └── index.ts
 │   └── utils/
 │       └── haptics.ts            # Haptic feedback helpers
-├── global.css                    # Tailwind directives
-├── tailwind.config.js            # NativeWind config
 ├── drizzle.config.ts             # Drizzle Kit config
 ├── app.json                      # Expo config
 └── tsconfig.json                 # TypeScript config (strict)

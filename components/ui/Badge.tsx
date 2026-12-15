@@ -4,16 +4,14 @@ import { colors } from '../../lib/theme/tokens';
 interface BadgeProps {
   label: string;
   color?: string;
-  className?: string;
 }
 
-export function Badge({ label, color = colors.accent.primary, className = '' }: BadgeProps) {
+export function Badge({ label, color = colors.accent.primary }: BadgeProps) {
   return (
     <View
-      className={`self-start rounded-full px-3 py-1 ${className}`}
       style={{ backgroundColor: `${color}25` }}
     >
-      <Text className="text-xs font-bold" style={{ color }}>
+      <Text style={{ color }}>
         {label}
       </Text>
     </View>
