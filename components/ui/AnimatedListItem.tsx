@@ -6,7 +6,6 @@ interface AnimatedListItemProps {
   index?: number;
   delay?: number;
   duration?: number;
-  className?: string;
 }
 
 /**
@@ -21,12 +20,11 @@ export function AnimatedListItem({
   index = 0,
   delay = ANIMATION_CONFIG.LIST_ITEM_DELAY,
   duration = ANIMATION_CONFIG.LIST_ITEM_DURATION,
-  className = '',
 }: AnimatedListItemProps) {
   const entering = FadeInDown.delay(index * delay).duration(duration);
 
   return (
-    <Animated.View entering={entering} className={className}>
+    <Animated.View entering={entering}>
       {children}
     </Animated.View>
   );

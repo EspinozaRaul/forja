@@ -1,4 +1,3 @@
-import '../global.css';
 import '../lib/i18n';
 import { useEffect, useState } from 'react';
 import { View, ActivityIndicator, Text, Image } from 'react-native';

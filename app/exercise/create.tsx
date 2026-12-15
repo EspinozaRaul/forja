@@ -68,8 +68,8 @@ export default function CreateExerciseScreen() {
 
   return (
     <>
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg.primary, padding: spacing.md }} className="flex-1 bg-dark-bg p-4">
-      <Text style={{ fontSize: fontSizes.lg, fontFamily: fonts.bodySemiBold, color: colors.text.primary, marginBottom: spacing.md }} className="text-lg font-semibold text-dark-text-primary mb-4">{t('exercisePicker.createScreen.title')}</Text>
+    <ScrollView style={{ flex: 1, backgroundColor: colors.bg.primary, padding: spacing.md }}>
+      <Text style={{ fontSize: fontSizes.lg, fontFamily: fonts.bodySemiBold, color: colors.text.primary, marginBottom: spacing.md }}>{t('exercisePicker.createScreen.title')}</Text>
 
       <Input
         label={t('exercisePicker.createScreen.nameLabel')}
@@ -88,11 +88,11 @@ export default function CreateExerciseScreen() {
         numberOfLines={3}
       />
 
-      <Text style={{ fontSize: fontSizes.sm, fontFamily: fonts.bodyMedium, color: colors.text.secondary, marginBottom: spacing.sm }} className="text-sm font-medium text-dark-text-secondary mb-2">{t('exercisePicker.createScreen.categoryLabel')}</Text>
+      <Text style={{ fontSize: fontSizes.sm, fontFamily: fonts.bodyMedium, color: colors.text.secondary, marginBottom: spacing.sm }}>{t('exercisePicker.createScreen.categoryLabel')}</Text>
       {errors.category && (
-        <Text style={{ color: colors.error, fontSize: fontSizes.sm, marginBottom: spacing.sm }} className="text-red-500 text-sm mb-2">{errors.category}</Text>
+        <Text style={{ color: colors.error, fontSize: fontSizes.sm, marginBottom: spacing.sm }}>{errors.category}</Text>
       )}
-      <View className="flex-row flex-wrap mb-4">
+      <View>
         {/* Selected uses `accent`, not `primary`: §9 allows one primary visible at a time
             and the submit below owns it. accent.muted is a tinted fill that still reads as
             selected next to a `secondary` chip, and white on it measures 14.5:1. */}

@@ -8,11 +8,10 @@ interface AnimatedListItemProps {
   index?: number;
   delay?: number;
   duration?: number;
-  className?: string;
 }
 
-export function AnimatedListItem({ children, className = '' }: AnimatedListItemProps) {
-  return <View className={className}>{children}</View>;
+export function AnimatedListItem({ children }: AnimatedListItemProps) {
+  return <View>{children}</View>;
 }
 
 // Pre-defined animation variants (no-ops for web)
