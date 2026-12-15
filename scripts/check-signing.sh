@@ -96,10 +96,18 @@ verify_apk() {
     # Counted, not `grep -q`: with `set -o pipefail` a quiet grep exits on the first match,
     # `unzip` dies of SIGPIPE, and the pipeline reports 141 — so the check said "no DSN" about
     # an APK that carried four. Only a real 96 MB bundle reproduced it; a tiny fixture cannot.
-    local markers
-    markers=$(unzip -p "$apk" assets/index.android.bundle 2>/dev/null | grep -ac 'sentry\.io' || true)
+    #
+    # The needle is the **host of the configured DSN**, not `sentry.io`. Any bundle that ships
+    # the SDK carries `sentry.io` strings from its own documentation: on 2026-12-14 an APK
+    # whose DSN had never been inlined passed this check on `o447951.ingest.sentry.io/api/...`
+    # — the SDK's docs example — while the real host appeared zero times and the SDK had
+    # silently run with `enabled: false`. A host that only appears when the value was inlined
+    # is the difference between "the package is in the bundle" and "the DSN is in the bundle".
+    local markers dsn_host
+    dsn_host=$(resolve_env_var EXPO_PUBLIC_SENTRY_DSN | sed -E 's|^https?://[^@]*@||; s|/.*$||')
+    markers=$(unzip -p "$apk" assets/index.android.bundle 2>/dev/null | grep -ac "$dsn_host" || true)
     if [ "${markers:-0}" -gt 0 ]; then
-      pass "the bundle carries the crash reporter ($markers line(s) matched; the DSN was inlined at build time)"
+      pass "the bundle carries the crash reporter (DSN host $dsn_host is inlined, $markers line(s))"
     else
       warn "the bundle has no Sentry DSN — this APK reports nothing (expected for a build from before v1.0.14)"
     fi
@@ -238,8 +246,16 @@ PY
   # 6. the fingerprint: same key as every published build, or the update path is broken
   if [ -f "$keystore" ] && command -v keytool >/dev/null 2>&1; then
     local fp
+    # `-J-Duser.language=en` is not cosmetic. Java 26 ships a Spanish keytool resource bundle
+    # whose certificate header has a format specifier that does not match its arguments:
+    # `java.util.MissingFormatArgumentException: Format specifier '%2$s'`. keytool then aborts
+    # printing the certificate and exits 1 with no stderr — the fingerprints never appear and
+    # this check reports "wrong password, or keytool failed" about a keystore it opened fine.
+    # It only triggers under the locale the build shell inherits, so it looked like a bad
+    # password. English has no such bug, and a verification script should not depend on the
+    # reader's language anyway.
     fp=$(KEYSTORE_PASS="$(python3 -c "import json;print(json.load(open('$CREDENTIALS'))['android']['keystore']['keystorePassword'])")" \
-      keytool -list -v -keystore "$keystore" -storepass:env KEYSTORE_PASS 2>/dev/null | fingerprint_of)
+      keytool -J-Duser.language=en -list -v -keystore "$keystore" -storepass:env KEYSTORE_PASS 2>/dev/null | fingerprint_of)
     if [ "$fp" = "$EXPECTED_FINGERPRINT" ]; then
       pass "keystore is the published key (${fp:0:8}…)"
     elif [ -z "$fp" ]; then

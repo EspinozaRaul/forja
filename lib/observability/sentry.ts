@@ -32,7 +32,14 @@ export function wrapRoot<P extends Record<string, unknown>>(
 export function initSentry(): void {
   Sentry.init(
     buildSentryOptions({
-      dsn: readDsn(),
+      // The member expression has to be written out here, statically. Expo's babel preset
+      // inlines `process.env.EXPO_PUBLIC_*` only when it sees that exact literal access; the
+      // `env[DSN_ENV_VAR]` inside `readDsn` is dynamic, so the build never replaced it and
+      // the bundle shipped with `process.env` undefined — `dsn: ''`, `enabled: false`, and a
+      // crash that was captured by the boundary and then dropped in silence (2026-12-14,
+      // v1.0.14 code 23: the artifact check passed on a `sentry.io` string from the SDK's own
+      // documentation, while the real DSN host appeared nowhere in the bundle).
+      dsn: readDsn({ EXPO_PUBLIC_SENTRY_DSN: process.env.EXPO_PUBLIC_SENTRY_DSN }),
       appId: applicationId,
       versionName: nativeApplicationVersion,
       buildNumber: nativeBuildVersion,
