@@ -25,7 +25,7 @@ const queryClient = new QueryClient();
 initSentry();
 
 function RootLayoutNav() {
-  const { user, loading } = useAuth();
+  const { user, loading, hasLocalIdentity } = useAuth();
   const segments = useSegments();
   const [isReady, setIsReady] = useState(false);
   const { t } = useTranslation();
@@ -41,17 +41,20 @@ function RootLayoutNav() {
     // exemption here — otherwise the gate bounces the user to login and the
     // reset can never complete.
     const inPasswordReset = segments[0] === 'reset-password';
+    // A cached local identity keeps the app usable without a live session (S1/S2);
+    // only a fresh install with no cache lands on login (S4).
+    const signedIn = Boolean(user) || hasLocalIdentity;
 
-    if (!user && !inAuthGroup && !inPasswordReset) {
+    if (!signedIn && !inAuthGroup && !inPasswordReset) {
       // Not logged in, redirect to login
       router.replace('/auth/login');
-    } else if (user && inAuthGroup) {
+    } else if (signedIn && inAuthGroup) {
       // Logged in but on auth screen, redirect to main app
       router.replace('/(tabs)');
     }
 
     setIsReady(true);
-  }, [user, loading, segments]);
+  }, [user, hasLocalIdentity, loading, segments]);
 
   if (loading || !isReady) {
     return (

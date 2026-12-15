@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../supabase';
 import { claimLegacyRows, deleteUserLocalData, repairRoutineTargetDefaults } from '../db/queries';
 import { getCurrentUserId, setCurrentUserId } from '../db/user-scope';
+import { clearLastIdentity, readLastIdentity, writeLastIdentity } from '../auth/last-identity';
 import { LocalizedAuthError } from '../auth/auth-error-message';
 import { User, Session } from '@supabase/supabase-js';
 
@@ -26,8 +27,10 @@ let backfilledUserId: string | null = null;
 export function useAuth() {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
+  const [hasLocalIdentity, setHasLocalIdentity] = useState(false);
   const [loading, setLoading] = useState(true);
   const queryClient = useQueryClient();
+  const localIdentityRef = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -43,7 +46,14 @@ export function useAuth() {
         // backfill finishes is what guarantees that ordering — the root layout
         // gates every screen on `loading`. The per-account routine repair runs
         // here too, for the same reason: only now is the scope mirror set.
+        localIdentityRef.current = userId;
         setCurrentUserId(userId);
+        if (!cancelled) setHasLocalIdentity(true);
+        try {
+          await writeLastIdentity(userId);
+        } catch (err) {
+          if (__DEV__) console.error('Failed to persist last identity:', err);
+        }
         if (backfilledUserId !== userId) {
           try {
             await claimLegacyRows();
@@ -57,31 +67,54 @@ export function useAuth() {
           }
           backfilledUserId = userId;
         }
-      } else {
-        // Sign-out keeps local rows (they stay owned by their account) but nothing
-        // user-scoped may render for the next account, so drop the whole cache.
+      } else if (!localIdentityRef.current) {
+        // No cached identity: a fresh install or an already signed-out account.
+        // Keep the scope mirror empty so no query runs unscoped (S4).
         setCurrentUserId(null);
-        queryClient.clear();
       }
+      // When there is a cached identity and no live session, keep the mirror,
+      // the cache and the cached identity in place: the app stays usable (S2).
 
       if (!cancelled) setLoading(false);
     };
 
-    // Get initial session. Fail CLOSED and unblock: if storage/session throws, we
-    // must still drop `loading` (the root layout gates the whole app on it) and
-    // clear the scope mirror so no query runs unscoped — applySession(null) does
-    // both. Without this catch a throw left the user on the splash forever.
-    supabase.auth
-      .getSession()
-      .then(({ data: { session } }) => {
-        applySession(session);
-      })
-      .catch((err) => {
-        if (__DEV__) console.error('Failed to restore session:', err);
-        applySession(null);
-      });
+    const bootstrap = async () => {
+      // Seed the scope mirror from the cached identity BEFORE getSession(), and
+      // keep `loading` true until that mirror is set, so no query can run
+      // unscoped while the session is being checked (S5).
+      let cachedIdentity: string | null = null;
+      try {
+        cachedIdentity = await readLastIdentity();
+      } catch (err) {
+        if (__DEV__) console.error('Failed to read last identity:', err);
+      }
+      if (cancelled) return;
 
-    // Listen for auth changes
+      if (cachedIdentity) {
+        localIdentityRef.current = cachedIdentity;
+        setCurrentUserId(cachedIdentity);
+        setHasLocalIdentity(true);
+      } else {
+        localIdentityRef.current = null;
+        setCurrentUserId(null);
+      }
+
+      // Get initial session. A failed or unavailable session must not log the
+      // person out: applySession(null) preserves the cached identity, mirror and
+      // query cache, and still drops `loading` so the app opens (S1/S2).
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        await applySession(session);
+      } catch (err) {
+        if (__DEV__) console.error('Failed to restore session:', err);
+        await applySession(null);
+      }
+    };
+
+    bootstrap();
+
+    // Listen for auth changes. A null session here is not an explicit sign-out
+    // and must not clear the cached identity either.
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       applySession(session);
     });
@@ -130,6 +163,21 @@ export function useAuth() {
 
   const signOut = async () => {
     const { error } = await supabase.auth.signOut();
+    if (!error) {
+      // Explicit sign-out is the only path that clears the cached identity and
+      // the scope mirror; local rows stay owned by their account (S3).
+      localIdentityRef.current = null;
+      setHasLocalIdentity(false);
+      setUser(null);
+      setSession(null);
+      setCurrentUserId(null);
+      queryClient.clear();
+      try {
+        await clearLastIdentity();
+      } catch (err) {
+        if (__DEV__) console.error('Failed to clear last identity:', err);
+      }
+    }
     return { error };
   };
 
@@ -157,6 +205,18 @@ export function useAuth() {
       }
 
       await supabase.auth.signOut();
+      // Account deletion clears the cached identity along with the local rows (S6).
+      localIdentityRef.current = null;
+      setHasLocalIdentity(false);
+      setUser(null);
+      setSession(null);
+      setCurrentUserId(null);
+      queryClient.clear();
+      try {
+        await clearLastIdentity();
+      } catch (err) {
+        if (__DEV__) console.error('Failed to clear last identity:', err);
+      }
       return { error: null };
     } catch (err) {
       return { error: err instanceof Error ? err : new Error(String(err)) };
@@ -167,6 +227,7 @@ export function useAuth() {
     user,
     session,
     loading,
+    hasLocalIdentity,
     signInWithGoogle,
     signOut,
     deleteAccount,
