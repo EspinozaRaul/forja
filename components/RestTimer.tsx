@@ -16,6 +16,10 @@ import {
   scheduleRestNotification,
   cancelRestNotification,
 } from '../lib/notifications/rest-notification';
+import {
+  showRestChronometer,
+  hideRestChronometer,
+} from '../lib/notifications/rest-chronometer';
 
 // Configure notification handler
 Notifications.setNotificationHandler({
@@ -95,10 +99,17 @@ export function RestTimer({
       body: t('restTimer.continueBody', { label }),
       sound: getCachedSettings().soundEnabled,
     });
+    // The channel exists once scheduling ran; show the live countdown after it.
+    showRestChronometer(
+      endTs,
+      t('restTimer.rest'),
+      t('restTimer.continueBody', { label })
+    );
   };
 
   // Cancel notification
   const cancelNotification = async () => {
+    hideRestChronometer();
     await cancelRestNotification();
   };
 
@@ -137,6 +148,7 @@ export function RestTimer({
 
         if (remainingSec <= 0) {
           // Timer completed while in background — let the scheduled notification fire.
+          hideRestChronometer();
           setRemaining(0);
           setActive(false);
           if (sessionIdRef.current) clearRestTimer();
@@ -191,6 +203,7 @@ export function RestTimer({
           if (remainingSec <= 0) {
             // Timer completed — let the scheduled notification fire instead of
             // cancelling it (cancelling races the OS delivery and silences it).
+            hideRestChronometer();
             setRemaining(0);
             setActive(false);
             if (sessionIdRef.current) clearRestTimer();
@@ -285,6 +298,7 @@ export function RestTimer({
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
       // Cancel any pending notification to prevent ghost alerts after unmount
+      hideRestChronometer();
       cancelRestNotification();
     };
   }, []);
