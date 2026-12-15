@@ -163,6 +163,9 @@
       "deleteRoutineTitle": "Delete Routine",
       "deleteRoutineMessage": "Are you sure you want to delete this routine? This action cannot be undone.",
       "deleteRoutineFailed": "Failed to delete routine",
+    "duplicate": "Duplicate",
+    "duplicateName": "{{name}} (copy)",
+    "duplicateFailed": "Failed to duplicate routine",
       "startSessionFailed": "Failed to start session"
     },
     "create": {

@@ -5,6 +5,7 @@ import {
   createRoutine,
   updateRoutine,
   deleteRoutine,
+  duplicateRoutine,
   getRoutineExercises,
   addExerciseToRoutine,
   removeExerciseFromRoutine,
@@ -106,6 +107,18 @@ export function useDeleteRoutine() {
       queryClient.invalidateQueries({ queryKey: FOLDER_KEY });
     },
     onError: mutationErrorHandler('Error al eliminar rutina'),
+  });
+}
+
+export function useDuplicateRoutine() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, name }: { id: number; name?: string }) => duplicateRoutine(id, name),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ROUTINE_KEY });
+      queryClient.invalidateQueries({ queryKey: FOLDER_KEY });
+    },
   });
 }
 

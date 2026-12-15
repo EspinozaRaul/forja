@@ -16,7 +16,7 @@ import { countVisibleSets } from '../utils/routine-diff';
 import { DEFAULT_TARGET_SETS, DEFAULT_TARGET_REPS } from '../constants/routine-defaults';
 import type { SessionExercise, Set } from '../types';
 import { now } from '../utils/date';
-import { uuid } from './identity';
+import { uuid, nowSeconds } from './identity';
 import {
   ownedByCurrentUser,
   routineOwnedByCurrentUser,
@@ -382,6 +382,95 @@ export async function deleteRoutine(id: number) {
       .set({ deletedAt: now(), updatedAt: now() })
       .where(and(eq(routines.id, id), ownedByCurrentUser(routines.userId)))
       .run();
+  });
+}
+
+/**
+ * Copies a saved routine and its ordered exercises into fresh rows. Returns the
+ * new routine id, or `null` when the source is missing, tombstoned, or belongs
+ * to another account. The optional `name` lets the UI supply a translated copy
+ * name; the db layer stays language-neutral and keeps the original name when
+ * omitted.
+ */
+export async function duplicateRoutine(
+  routineId: number,
+  name?: string
+): Promise<number | null> {
+  // The callback MUST stay synchronous, for the same reason as `deleteRoutine`
+  // and `duplicateSessionData`: the driver runs `begin`, calls the callback, then
+  // `commit` without awaiting it, so an `await` would let COMMIT fire at the
+  // first source read and leave a partial copy behind when a later statement
+  // fails. Reads use `.all()`, inserts that need the new id use `.returning().get()`,
+  // and the exercise loop writes with `.run()`. The function itself stays `async`
+  // on purpose, so callers receive a rejected promise rather than a synchronous
+  // throw when the callback throws.
+  return db.transaction((tx) => {
+    const source = tx
+      .select()
+      .from(routines)
+      .where(
+        and(
+          eq(routines.id, routineId),
+          ownedByCurrentUser(routines.userId),
+          isNull(routines.deletedAt)
+        )
+      )
+      .all();
+
+    const routine = source[0];
+    if (!routine) return null;
+
+    // `nowSeconds()` is the decided timestamp convention; the Date wrapper is
+    // the schema's timestamp column type and maps back to the same unix seconds.
+    const routineTimestamp = new Date(nowSeconds() * 1000);
+    const copy = tx
+      .insert(routines)
+      .values({
+        userId: getCurrentUserId(),
+        name: name ?? routine.name,
+        description: routine.description,
+        categoryId: routine.categoryId,
+        folderId: routine.folderId,
+        createdAt: routineTimestamp,
+        updatedAt: routineTimestamp,
+        // A copy is a new row: it must never inherit the source uuid, or the
+        // two collapse to one row on the remote side.
+        uuid: uuid(),
+      })
+      .returning()
+      .get();
+
+    const sourceExercises = tx
+      .select()
+      .from(routineExercises)
+      .where(
+        and(
+          eq(routineExercises.routineId, routineId),
+          isNull(routineExercises.deletedAt)
+        )
+      )
+      .orderBy(asc(routineExercises.order))
+      .all();
+
+    for (const re of sourceExercises) {
+      const exerciseTimestamp = new Date(nowSeconds() * 1000);
+      tx.insert(routineExercises)
+        .values({
+          routineId: copy.id,
+          exerciseId: re.exerciseId,
+          order: re.order,
+          targetSets: re.targetSets,
+          targetReps: re.targetReps,
+          createdAt: exerciseTimestamp,
+          updatedAt: exerciseTimestamp,
+          // A copy is a new row: it must never inherit the source uuid, or the
+          // two collapse to one row on the remote side.
+          uuid: uuid(),
+        })
+        .run();
+    }
+
+    return copy.id;
   });
 }
 

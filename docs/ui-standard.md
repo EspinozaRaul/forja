@@ -301,23 +301,23 @@ buttonCallsites = 27
 buttonVariants = 27
 buttonVariantFallthroughs = 0
 buttonCompactCallsites = 7
-pressables = 175
+pressables = 176
 pressableAuditDenominator = 33
 bareTouchableOpacityFiles = 31
 bareTouchableOpacityTags = 129
 ownBackgroundColorFiles = 28
 radiusMd = 83
 radiusLg = 37
-radiusFull = 22
+radiusFull = 23
 glyphActions = 0
 glyphAsciiCandidates = 0
 unlabelledInteractive = 0
-accessibilityLabelSites = 119
+accessibilityLabelSites = 120
 accessibilityHintSites = 35
 accessibilityHintKeys = 29
 roleHeaderOccurrences = 0
-catalogueKeysEs = 686
-catalogueKeysEn = 686
+catalogueKeysEs = 689
+catalogueKeysEn = 689
 <!-- ui-metrics:end -->
 ```
 

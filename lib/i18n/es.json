@@ -163,6 +163,9 @@
       "deleteRoutineTitle": "Eliminar rutina",
       "deleteRoutineMessage": "¿Estás seguro de querer eliminar esta rutina? Esta acción no se puede deshacer.",
       "deleteRoutineFailed": "Error al eliminar la rutina",
+    "duplicate": "Duplicar",
+    "duplicateName": "{{name}} (copia)",
+    "duplicateFailed": "Error al duplicar la rutina",
       "startSessionFailed": "Error al iniciar la sesión"
     },
     "create": {
