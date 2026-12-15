@@ -36,6 +36,7 @@ import { deleteSuperSetMembers } from '../../lib/db/queries';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { useConfirmDialog } from '../../lib/hooks/useConfirmDialog';
 import { cancelRestNotification } from '../../lib/notifications/rest-notification';
+import { hideRestChronometer } from '../../lib/notifications/rest-chronometer';
 import { useTranslation } from 'react-i18next';
 
 export default function SessionScreen() {
@@ -231,11 +232,13 @@ export default function SessionScreen() {
           onCancel: () => {},
           onThird: () => {
             cancelRestNotification();
+            hideRestChronometer();
             router.back();
           },
           onConfirm: async () => {
             await deleteSession.mutateAsync(sessionId);
             await cancelRestNotification();
+            hideRestChronometer();
             router.back();
           },
           destructive: true,
@@ -370,6 +373,7 @@ export default function SessionScreen() {
       // The screen may stay mounted if the router restores this route, so the
       // pending rest alert is cancelled here as well as on unmount.
       await cancelRestNotification();
+      hideRestChronometer();
       router.back();
     } catch {
       await haptics.error();
@@ -388,6 +392,7 @@ export default function SessionScreen() {
       // never unmounts; without this explicit cancel the pending rest alert
       // fires minutes later with no session open.
       await cancelRestNotification();
+      hideRestChronometer();
       router.push(`/session/history/${sessionId}`);
     } catch {
       await haptics.error();

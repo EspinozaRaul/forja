@@ -7,6 +7,9 @@
       "exclude": [
         "react-native-worklets"
       ]
+    },
+    "autolinking": {
+      "nativeModulesDir": "modules"
     }
   },
   "dependencies": {
