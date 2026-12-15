@@ -25,6 +25,47 @@ const GITIGNORE = path.join(ROOT, '.gitignore');
 
 const MANAGED = ['EXPO_PUBLIC_SENTRY_DSN', 'SENTRY_AUTH_TOKEN'];
 
+/**
+ * Whether the `--apk` suite can run at all.
+ *
+ * Its cases shell out to the real `aapt2` and `apksigner` to read the bundle out of a fake
+ * APK, and those binaries only exist where the Android SDK build-tools are installed. On a
+ * machine that never built an APK locally the script answers `cannot check the artifact` —
+ * a fact about the machine, not a regression — and reporting it as three red tests hides the
+ * real failures behind noise nobody will investigate twice.
+ *
+ * The resolution mirrors `scripts/check-signing.sh` so the guard cannot disagree with the
+ * script it guards: `ANDROID_HOME`, else `ANDROID_SDK_ROOT`, else the macOS default path.
+ */
+function hasAndroidToolchain() {
+  const sdk =
+    process.env.ANDROID_HOME ||
+    process.env.ANDROID_SDK_ROOT ||
+    path.join(os.homedir(), 'Library', 'Android', 'sdk');
+  const tools = path.join(sdk, 'build-tools');
+  let versions = [];
+  try {
+    versions = fs.readdirSync(tools);
+  } catch {
+    return false;
+  }
+  return versions.some(
+    (version) =>
+      fs.existsSync(path.join(tools, version, 'aapt2')) &&
+      fs.existsSync(path.join(tools, version, 'apksigner')),
+  );
+}
+
+const TOOLCHAIN = hasAndroidToolchain();
+// Same body, different registrar: skipped rather than red, and never silently, so a machine
+// that lost its build-tools is told why the coverage went away.
+const describeApk = TOOLCHAIN ? describe : describe.skip;
+if (!TOOLCHAIN) {
+  console.warn(
+    'check-signing-env: skipping the --apk cases, no aapt2/apksigner in the Android SDK build-tools.',
+  );
+}
+
 /** The ambient environment minus the variables under test, so the machine cannot leak in. */
 function cleanEnv() {
   const env = { ...process.env };
@@ -229,7 +270,7 @@ describe('looks_like_sentry_dsn', () => {
   });
 });
 
-describe('check-signing.sh --apk: is the reporter inside the bundle?', () => {
+describeApk('check-signing.sh --apk: is the reporter inside the bundle?', () => {
   /**
    * `EXPO_PUBLIC_*` values are inlined at bundle time, so a DSN that lives in `.env` but never
    * reached the JS is a build that reports nowhere — and nothing on the outside shows it. These
