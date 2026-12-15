@@ -1,6 +1,7 @@
 # technical-defects-batch
 
-**Status**: in progress — six units authorized on 2026-09-21. **U1 landed as `fix(db): make deleteSession atomic on the shipping sync driver` on `fix/technical-defects-batch`**; U2–U6 are still pending.
+**Status**: **CLOSED — all six units landed and merged into `main` as `30a7e89`.** U1–U6 are the six commits of that merge: `392e7d3` (U1), `7338fcd` (U2), `a151bab` (U3), `d100897` (U4), `7ce6455` (U5), `086f85c` (U6); the branch `fix/technical-defects-batch` no longer exists.
+Verificado 2026-12-14 (measured 2026-12-14): merge `30a7e89` en `main` (rama `fix/technical-defects-batch`, 2026-09-21).
 
 **Branch**: `fix/technical-defects-batch`, branched from `main` @ `79df39e` (which is pushed to `origin/main`).
 

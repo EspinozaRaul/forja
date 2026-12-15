@@ -1,6 +1,7 @@
 # intensity-method-lockout
 
-**Status**: **IN PROGRESS** — the three code changes are being written. Nothing committed yet.
+**Status**: **COMMITTED, NOT IN `main`** — the three code changes are committed as `3a44ced` on the `feat/sentry-observability` lineage; the `isLinear` gate is gone from `components/SetLogger.tsx` there (in `main` it is still at `components/SetLogger.tsx:163`).
+Verificado 2026-12-14 (measured 2026-12-14): `3a44ced` (2026-10-03) está en `feat/sentry-observability` y no en `main` (`9cdc7bc`).
 
 **Opened by the owner on 2026-10-03**, testing v1.0.10 (code 17) on his phone, with the app open on an
 active session:

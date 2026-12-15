@@ -1,11 +1,12 @@
 # db-integrity-foreign-keys
 
-**Status**: **CLOSED — all eight units landed**, and the branch is published as PR #1
-(https://github.com/EspinozaRaul/forja/pull/1) with `main` untouched until the user merges. The user's
+**Status**: **CLOSED — all eight units landed**, and the branch is merged into `main` as `92264cb`
+(2026-09-27); the PR #1 link is UNVERIFIED from this repo. The user's
 decisions: clean only the unambiguous orphans automatically (N1); do N1 before N2; **relocate** the
 `duplicateSessionData` owner-copy case to the synchronous harness rather than leave a proxy file asserting
 against a driver it cannot represent; **pin** the referential contract in tests instead of duplicating the
 invariant in code (U6); and **gate** the cleanup so it runs once per database and can never brick the app (U8).
+Verificado 2026-12-14 (measured 2026-12-14): el merge `92264cb` está en `main` (rama `fix/db-integrity-foreign-keys`, 2026-09-27).
 
 ### Landed on this branch
 

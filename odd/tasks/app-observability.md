@@ -1,8 +1,12 @@
 # app-observability
 
 **Status**: IN PROGRESS — task 1 (version footer) landed, released in v1.0.9 and verified on the
-device. Task 2 (Sentry) is **in implementation**: the SDK-side work lands with tests; the Sentry
-account wiring and the device verification wait on the DSN and the auth token.
+device. Task 2 (Sentry) is **landed on `feat/sentry-observability` and gate-green as measured on
+2026-12-14** (`tsc --noEmit` exit 0; `jest` 672 passed, 4 skipped, 0 failed, nine consecutive clean
+runs). **CLOSED 2026-12-15 — S7 verified on the device**: FORJA-2 in the `forja` project (
+`Sentry verification: deliberate render crash`, `DebugCrashRoute`, release
+`com.espinoza21.fitnesstracker@1.0.14+24`, 1 event). The branch has no PR yet and `main` is 41
+commits behind it.
 
 **Why this feature exists.** On 2026-10-01 the owner reported the start-session dialog and, with it,
 the first question nobody could answer: **which build is on the phone**. Four published releases all
@@ -238,6 +242,69 @@ distinguished from code 22's. Install **`build-1792512763249.apk` (code 22)**. B
 
 **What is still not proven** is the only thing that counts (S7): the crash on the phone and the event
 in the dashboard.
+
+### L8 — the gate, re-measured (2026-12-14)
+
+A session started from the 2026-09-22 handoff and nearly re-planned `db-integrity-foreign-keys` as
+pending work. It is closed and merged (`92264cb`, 2026-09-27); the memo was stale, `docs/roadmap.md`
+was right. The lesson is recorded in `docs/reference/opengym-guide.md` §10: read the repo, not the
+memo.
+
+Measured on `HEAD` = `7c6f890` (`feat/sentry-observability`):
+
+- `npx tsc --noEmit` → exit 0.
+- `npx jest` → **672 passed, 4 skipped, 0 failed** (77 suites), nine consecutive runs.
+- Branch topology: `feat/sentry-observability` ⊃ `fix/modal-scroll-and-actions` (26 commits) ⊃
+  `fix/release-v1.0.8` (2 commits). Exactly **0** commits of either stale branch are missing from it,
+  so merging Sentry into `main` carries every unreleased fix — including the R8 regression (`4b6c399`)
+  and the legacy-database startup fix (`92c1fc2`). Nothing was lost, and those two branches can go.
+
+**One false red removed.** The four `check-signing.sh --apk` cases shell out to `aapt2` and
+`apksigner`, which only exist where the Android SDK build-tools are installed; this machine has no
+`~/Library/Android/sdk/build-tools` and no `ANDROID_HOME`, so three of them reported red on every gate
+run. They now skip when the toolchain is absent (`__tests__/scripts/check-signing-env.test.js`,
+`hasAndroidToolchain()` mirroring the script's own resolution) and print why, so a machine that loses
+its build-tools is told instead of silently dropping coverage. The fourth was a **vacuous green**
+before: it asserted that two strings are *absent*, which the early failure also satisfied.
+
+**One flake, observed once and not reproduced.** The first run after editing that test file reported
+`1 failed`; nine further runs were clean. No failing test name was captured, and it did not recur, so
+it is recorded as an observation rather than a defect. If it returns, the first suspect is a
+timing-sensitive case, not the guard.
+
+### L9 — S7 verified on the device (2026-12-15)
+
+**FORJA-2** in project `forja`: `Sentry verification: deliberate render crash`,
+`DebugCrashRoute(app/debug/crash)`, release `com.espinoza21.fitnesstracker@1.0.14+24`, one event.
+Built `build-1797336101270.apk` (versionCode 24), installed over the published key, crash forced on
+mobile data (`forja://debug/crash?confirm=1`). Source maps uploaded (artifact bundle, debug id
+`8dbe636f-d4d5-4806-9718-ce6864eb3c44`).
+
+**Why it had never worked: the DSN was never inlined.** `initSentry()` called `readDsn()` with no
+argument, and `readDsn` read `env[DSN_ENV_VAR]` — a dynamic lookup. Expo's babel preset inlines
+`process.env.EXPO_PUBLIC_*` only as a static member expression, so the bundle shipped with
+`process.env` empty: `dsn: ''`, `enabled: false`, a silent no-op. Evidence: the bundle carried
+`o4512289185398784.ingest.us.sentry.io` **zero** times. Fixed by passing
+`{ EXPO_PUBLIC_SENTRY_DSN: process.env.EXPO_PUBLIC_SENTRY_DSN }` from `sentry.ts`.
+
+**The artifact check passed on a false positive for the same reason:** it grepped `sentry.io`, which
+any bundle carrying the SDK contains (its own documentation example, `o447951.ingest.sentry.io` in
+`@sentry/react-native`). It now greps the configured DSN's **host**; on the old APK it correctly
+prints `the bundle has no Sentry DSN`.
+
+**Also fixed on the way:** `scripts/check-signing.sh` read the keystore fingerprint with keytool,
+which under the build shell's locale died with a Spanish-JDK-26
+`MissingFormatArgumentException: Format specifier '%2$s'` and reported "wrong password". Now runs
+`keytool -J-Duser.language=en`.
+
+**Not this:** the 403 from `sentry.io` on 2026-12-14 was the owner's network; the phone's LTE never
+had it (a browser on 4G loaded sentry.io fine).
+
+**Slice boundary (2026-12-15).** The branch `feat/sentry-observability` carries 44 commits / ~3,860
+authored lines since `origin/main` and holds five features (Sentry, intensity-method-lockout,
+session-data-integrity units 1 and 3, the scroll/keyboard fixes, the release tooling). Delivery
+strategy: one PR, reviewed as a whole, with the closeout commits `08ae3f4` (deps),
+`862df4a` (tests) and `bae1e54` (observability) before this documentation commit.
 
 ## The gate
 

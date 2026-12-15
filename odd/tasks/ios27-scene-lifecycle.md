@@ -3,7 +3,8 @@
 **Workflow**: ODD (Organic Driven Development)
 **Scope**: Native build configuration and dependencies (`app.json`, `package.json`, regenerated `ios/`)
 **Branch**: `fix/ios27-scene-lifecycle`, branched from `main` @ `616a25a`
-**Status**: in progress — step 1 of 4 (versions, `app.json`, iOS prebuild); rebuild pending the user's checkpoint
+**Status**: step 1 of 4 (versions, `app.json`, iOS prebuild) landed and merged into `main` as `bfb6bf9`; the scene keys are in the generated `ios/Forja/Info.plist` (gitignored, not tracked). The rebuild and the device verification are UNVERIFIED from this repo.
+Verificado 2026-12-14 (measured 2026-12-14): merge `bfb6bf9` en `main` (rama `fix/ios27-scene-lifecycle`, 2026-09-20, commit `25f0e11`).
 
 ---
 

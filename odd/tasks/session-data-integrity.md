@@ -1,6 +1,7 @@
 # session-data-integrity
 
-**Status**: **IN PROGRESS** — unit 1 is being written. Units 2 and 3 are pending.
+**Status**: **IN PROGRESS on `feat/sentry-observability`, not in `main`** — unit 1 landed as `e165a05` (the tombstone guard in `lib/db/queries.ts`) and unit 3 landed as `69e3061`; unit 2 is still pending and unit 4 is open after being reverted in `23ad5ec`. Nothing from this feature is in `main`.
+Verificado 2026-12-14 (measured 2026-12-14): `e165a05` y `69e3061` (2026-10-03) están en `feat/sentry-observability` y no en `main` (`9cdc7bc`).
 
 **Opened by the owner on 2026-10-03**, testing on his phone, right after v1.0.11:
 

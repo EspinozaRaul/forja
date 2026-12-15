@@ -1,7 +1,7 @@
 # ui-aesthetic-pass
 
-**Status**: **IN PROGRESS — Slice 1 LANDED on `feat/ui-legibility` (`ad2af48`).** Branched from `main`
-(`6010c6d`). Gate: 66 suites / 566 tests.
+**Status**: **CLOSED — all three slices landed and merged into `main` as `0ffaccc`; the branch `feat/ui-legibility` no longer exists.** Slices: 1 `ad2af48`, 2 `6da41be`, 3 `fb58347`. The work lives in `main`.
+Verificado 2026-12-14 (measured 2026-12-14): merge `0ffaccc` en `main` (rama `feat/ui-legibility`, 2026-09-28).
 
 **Why**: the user wants to improve the app's aesthetics. The review — done with the `apple-design` skill, its HIG
 references and the app's own `docs/ui-standard.md` — says the aesthetics are **not** the problem: Forja has a real
