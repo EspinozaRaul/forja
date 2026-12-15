@@ -1,6 +1,8 @@
 // App configuration constants
 // Centralized values that were previously hardcoded across components
 
+import { motion } from '../theme/motion';
+
 export const TIMER_CONFIG = {
   // Timer tick intervals (ms)
   MAIN_TIMER_TICK: 1000,
@@ -20,13 +22,13 @@ export const TIMER_CONFIG = {
 export const ANIMATION_CONFIG = {
   // Banner animations (ms)
   BANNER_DISPLAY: 2500,
-  BANNER_FADE_IN: 200,
-  BANNER_FADE_OUT: 250,
+  BANNER_FADE_IN: motion.duration.base,
+  BANNER_FADE_OUT: motion.duration.slow,
   BANNER_SLIDE: 16,
   
   // List item animations (ms)
   LIST_ITEM_DELAY: 50,
-  LIST_ITEM_DURATION: 300,
+  LIST_ITEM_DURATION: motion.duration.list,
   
   // Long press threshold (ms)
   LONG_PRESS_DURATION: 500,
