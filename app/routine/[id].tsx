@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, borderRadius, fonts, fontSizes, borderWidths } from '../../lib/theme/tokens';
 import { MODAL } from '../../lib/constants/layout';
-import { useRoutine, useRoutineExercises, useUpdateRoutine, useAddExerciseToRoutine, useRemoveExerciseFromRoutine, useDeleteRoutine, useUpdateRoutineExerciseOrder, useReplaceRoutineExercise } from '../../lib/hooks/useRoutines';
+import { useRoutine, useRoutineExercises, useUpdateRoutine, useAddExerciseToRoutine, useRemoveExerciseFromRoutine, useDeleteRoutine, useDuplicateRoutine, useUpdateRoutineExerciseOrder, useReplaceRoutineExercise } from '../../lib/hooks/useRoutines';
 import { useExercises, useLastWorkoutPerExercise } from '../../lib/hooks/useExercises';
 import { useCreateSession, useAddExerciseToSession, useLastSessionForRoutine, useDuplicateSessionData } from '../../lib/hooks/useSessions';
 import { useCreateSet } from '../../lib/hooks/useSets';
@@ -65,6 +65,7 @@ export default function RoutineDetailScreen() {
   const addExerciseToRoutine = useAddExerciseToRoutine();
   const removeExerciseFromRoutine = useRemoveExerciseFromRoutine();
   const deleteRoutine = useDeleteRoutine();
+  const duplicateRoutine = useDuplicateRoutine();
   const updateOrder = useUpdateRoutineExerciseOrder();
   const createSession = useCreateSession();
   const addExerciseToSession = useAddExerciseToSession();
@@ -225,6 +226,23 @@ export default function RoutineDetailScreen() {
     );
   };
 
+  const handleDuplicateRoutine = async () => {
+    if (!routine) return;
+    try {
+      await haptics.press();
+      const newId = await duplicateRoutine.mutateAsync({
+        id: routineId,
+        name: t('routine.detail.duplicateName', { name: routine.name }),
+      });
+      if (newId !== null) {
+        router.push(`/routine/${newId}`);
+      }
+    } catch {
+      await haptics.error();
+      showAlert(t('common.error'), t('routine.detail.duplicateFailed'));
+    }
+  };
+
   const handleStartSession = async (continueFromLast: boolean = false) => {
     try {
       await haptics.success();
@@ -317,6 +335,17 @@ export default function RoutineDetailScreen() {
                 <Ionicons name="create-outline" size={16} color={colors.text.onAccent} />
                 {showHeaderActionLabels && (
                   <Text style={{ fontSize: fontSizes.sm, fontFamily: fonts.bodyMedium, color: colors.text.onAccent }}>{t('common.edit')}</Text>
+                )}
+              </Pressable>
+              <Pressable
+                onPress={handleDuplicateRoutine}
+                accessibilityRole="button"
+                accessibilityLabel={t('routine.detail.duplicate')}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, backgroundColor: colors.accent.primary, paddingHorizontal: showHeaderActionLabels ? spacing.md : spacing.sm, paddingVertical: spacing.sm, borderRadius: borderRadius.full }}
+              >
+                <Ionicons name="copy-outline" size={16} color={colors.text.onAccent} />
+                {showHeaderActionLabels && (
+                  <Text style={{ fontSize: fontSizes.sm, fontFamily: fonts.bodyMedium, color: colors.text.onAccent }}>{t('routine.detail.duplicate')}</Text>
                 )}
               </Pressable>
               <Pressable

@@ -192,8 +192,11 @@ describe('section-heading rows', () => {
     // typography guard. Empty today, so also assert the reference row is read.
     expect(scanTree().every((site) => site.startsWith('app/') || site.startsWith('components/'))).toBe(true);
     const reference = fs.readFileSync(path.join(ROOT, 'app', 'routine', '[id].tsx'), 'utf8');
+    // The reference row is matched by file, not by a hardcoded line number: edits
+    // above it must not break the guard, while the path and compact shape still pin
+    // that a real compact Button sits in a space-between row of this screen.
     expect(spaceBetweenRowButtons(reference, 'app/routine/[id].tsx', ts.ScriptKind.TSX)).toContainEqual({
-      site: 'app/routine/[id].tsx:364',
+      site: expect.stringMatching(/^app\/routine\/\[id\]\.tsx:\d+$/),
       compact: true,
     });
   });
