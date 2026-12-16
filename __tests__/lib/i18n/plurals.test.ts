@@ -82,3 +82,27 @@ describe('i18n plural forms', () => {
     });
   });
 });
+
+describe('counts shown on the home, progress and picker screens', () => {
+  afterEach(async () => {
+    await i18n.changeLanguage('es');
+  });
+
+  it('uses the singular form for one exercise, workout and session', async () => {
+    await i18n.changeLanguage('es');
+    expect(i18n.t('session.new.exerciseCount', { count: 1 })).toBe('1 ejercicio');
+    expect(i18n.t('session.new.exerciseCount', { count: 3 })).toBe('3 ejercicios');
+    expect(i18n.t('progress.trainingCount', { count: 1 })).toBe('1 entrenamiento');
+    expect(i18n.t('progress.trainingCount', { count: 5 })).toBe('5 entrenamientos');
+    expect(i18n.t('exercises.sessionCount', { count: 1 })).toBe('1 sesión');
+    expect(i18n.t('exercises.sessionCount', { count: 4 })).toBe('4 sesiones');
+    expect(i18n.t('exercisePicker.selectedCount', { count: 1 })).toBe('1 seleccionado');
+    expect(i18n.t('exercisePicker.selectedCount', { count: 2 })).toBe('2 seleccionados');
+
+    await i18n.changeLanguage('en');
+    expect(i18n.t('progress.trainingCount', { count: 1 })).toBe('1 workout');
+    expect(i18n.t('progress.trainingCount', { count: 5 })).toBe('5 workouts');
+    expect(i18n.t('exercises.sessionCount', { count: 1 })).toBe('1 session');
+    expect(i18n.t('exercises.sessionCount', { count: 4 })).toBe('4 sessions');
+  });
+});
