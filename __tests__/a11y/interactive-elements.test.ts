@@ -53,6 +53,8 @@ function readOpeningTag(src: string, start: number): string {
   return src.slice(start, i + 1);
 }
 
+const TEXT_INPUT = /<TextInput\b/;
+
 describe('interactive element accessibility', () => {
   const root = path.join(__dirname, '..', '..');
   const files = ROOTS.flatMap((dir) => {
@@ -73,5 +75,38 @@ describe('interactive element accessibility', () => {
       }
     }
     expect(offenders).toEqual([]);
+  });
+
+  it('gives every TextInput an accessibilityLabel prop', () => {
+    // A text field with no accessible name is announced as nothing at all.
+    // `components/ui/Input.tsx` owns the fallback chain for its optional
+    // `label`; the rendered result is pinned in
+    // `__tests__/components/ui/Input.test.tsx`.
+    const offenders: string[] = [];
+    for (const file of files) {
+      const src = fs.readFileSync(file, 'utf8');
+      for (const match of src.matchAll(new RegExp(TEXT_INPUT, 'g'))) {
+        const tag = readOpeningTag(src, match.index + 1);
+        if (!tag.includes('accessibilityLabel')) {
+          const line = src.slice(0, match.index).split('\n').length;
+          offenders.push(`${path.relative(root, file)}:${line}`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it('keeps an explicit fallback in the shared Input wrapper', () => {
+    // `components/ui/Input.tsx` is the one TextInput wrapper whose label is an
+    // optional prop, so `accessibilityLabel={label}` is not enough there: the
+    // value needs a fallback (`??`) that ends in a non-empty string.
+    const file = path.join(root, 'components', 'ui', 'Input.tsx');
+    const src = fs.readFileSync(file, 'utf8');
+    const match = new RegExp(TEXT_INPUT).exec(src);
+    expect(match).not.toBeNull();
+    const tag = readOpeningTag(src, (match as RegExpExecArray).index + 1);
+    const prop = /accessibilityLabel=\{([^}]*)\}/.exec(tag);
+    expect(prop).not.toBeNull();
+    expect(prop?.[1]).toContain('??');
   });
 });

@@ -110,8 +110,10 @@
     "success": "Success",
     "today": "Today",
     "yesterday": "Yesterday",
-    "daysAgo": "{{count}} days ago",
-        "weeksAgo": "{{count}} weeks ago",
+    "daysAgo_one": "{{count}} day ago",
+    "daysAgo_other": "{{count}} days ago",
+    "weeksAgo_one": "{{count}} week ago",
+    "weeksAgo_other": "{{count}} weeks ago",
         "invalidId": "Invalid ID",
         "retry": "Retry",
         "queryError": {
@@ -576,6 +578,7 @@
   },
       "accessibility": {
         "common": {
+          "textInput": "Text field",
           "back": "Back",
           "close": "Close",
           "settings": "Open settings",
@@ -849,7 +852,10 @@
     "noResultsMessage": "No exercises found",
     "searchPlaceholder": "Search exercise...",
     "sessionCount": "{{count}} sessions",
-    "setCount": "{{count}} sets",
+    "setCount_one": "{{count}} set",
+    "setCount_other": "{{count}} sets",
+    "repCount_one": "{{count}} rep",
+    "repCount_other": "{{count}} reps",
     "maxWeight": "Max",
     "volume": "Volume",
     "sets": "Sets",

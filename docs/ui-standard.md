@@ -318,8 +318,8 @@ accessibilityLabelSites = 120
 accessibilityHintSites = 35
 accessibilityHintKeys = 29
 roleHeaderOccurrences = 0
-catalogueKeysEs = 689
-catalogueKeysEn = 689
+catalogueKeysEs = 695
+catalogueKeysEn = 695
 <!-- ui-metrics:end -->
 ```
 
