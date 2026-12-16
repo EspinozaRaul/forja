@@ -110,8 +110,10 @@
     "success": "Éxito",
     "today": "Hoy",
     "yesterday": "Ayer",
-    "daysAgo": "Hace {{count}} días",
-        "weeksAgo": "Hace {{count}} semanas",
+    "daysAgo_one": "Hace {{count}} día",
+    "daysAgo_other": "Hace {{count}} días",
+    "weeksAgo_one": "Hace {{count}} semana",
+    "weeksAgo_other": "Hace {{count}} semanas",
         "invalidId": "ID inválido",
         "retry": "Reintentar",
         "queryError": {
@@ -683,7 +685,10 @@
     "noResultsMessage": "No se encontraron ejercicios",
     "searchPlaceholder": "Buscar ejercicio...",
     "sessionCount": "{{count}} sesiones",
-    "setCount": "{{count}} series",
+    "setCount_one": "{{count}} serie",
+    "setCount_other": "{{count}} series",
+    "repCount_one": "{{count}} repetición",
+    "repCount_other": "{{count}} repeticiones",
     "maxWeight": "Max",
     "volume": "Volumen",
     "sets": "Series",
@@ -692,6 +697,7 @@
   },
       "accessibility": {
         "common": {
+          "textInput": "Campo de texto",
           "back": "Volver",
           "close": "Cerrar",
           "settings": "Abrir ajustes",

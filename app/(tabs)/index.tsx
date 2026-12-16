@@ -322,8 +322,8 @@ export default function HomeScreen() {
                     {routineExercisesWithDetails.map((re) => {
                       const entry = re.exercise ? lastWorkout.data?.[re.exercise.id] : undefined;
                       const label = entry
-                        ? `${entry.sets} sets${entry.reps != null ? ` × ${entry.reps} reps` : ''}${entry.weight != null ? ` · ${t('tabs.home.lastWeight')}: ${formatWeight(entry.weight, resolveUnit(entry.unit, settingsUnit))}` : ''}`
-                        : formatSetsRepsLabel(re.targetSets, re.targetReps);
+                        ? `${t('exercises.setCount', { count: entry.sets })}${entry.reps != null ? ` × ${t('exercises.repCount', { count: entry.reps })}` : ''}${entry.weight != null ? ` · ${t('tabs.home.lastWeight')}: ${formatWeight(entry.weight, resolveUnit(entry.unit, settingsUnit))}` : ''}`
+                        : formatSetsRepsLabel(re.targetSets, re.targetReps, t);
                       return (
                         <View key={re.id} style={{ backgroundColor: colors.bg.elevated, borderRadius: borderRadius.sm, paddingVertical: spacing.xs, paddingHorizontal: spacing.sm, marginBottom: spacing.xs, borderWidth: borderWidths.thin, borderColor: colors.border.primary }}>
                           <Text style={{ fontSize: fontSizes.md, fontFamily: fonts.bodySemiBold, color: colors.text.primary }}>

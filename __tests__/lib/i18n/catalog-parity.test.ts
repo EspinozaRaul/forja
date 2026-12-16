@@ -32,6 +32,23 @@ function flatten(node: Json, prefix = ''): Map<string, string> {
 const esFlat = flatten(es as Json);
 const enFlat = flatten(en as Json);
 
+// i18next v4 resolves a `t('key', { count })` call through JSON plural
+// suffixes (`key_one`, `key_other`, ...), so the caller-facing key is the base
+// without the suffix. The usage checks below must accept either shape.
+const PLURAL_SUFFIX = /_(zero|one|two|few|many|other)$/;
+
+function withPluralBases(flat: Map<string, string>): Set<string> {
+  const keys = new Set<string>(flat.keys());
+  for (const key of flat.keys()) {
+    const base = key.replace(PLURAL_SUFFIX, '');
+    if (base !== key) keys.add(base);
+  }
+  return keys;
+}
+
+const esKeys = withPluralBases(esFlat);
+const enKeys = withPluralBases(enFlat);
+
 describe('i18n catalog parity', () => {
   it('defines every es.json key in en.json', () => {
     const missing = [...esFlat.keys()].filter((k) => !enFlat.has(k)).sort();
@@ -121,12 +138,12 @@ describe('i18n usage', () => {
   const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
   it('uses only keys that exist in es.json', () => {
-    const missing = [...usedKeys].filter((k) => !esFlat.has(k)).sort();
+    const missing = [...usedKeys].filter((k) => !esKeys.has(k)).sort();
     expect(missing).toEqual([]);
   });
 
   it('uses only keys that exist in en.json', () => {
-    const missing = [...usedKeys].filter((k) => !enFlat.has(k)).sort();
+    const missing = [...usedKeys].filter((k) => !enKeys.has(k)).sort();
     expect(missing).toEqual([]);
   });
 

@@ -450,8 +450,8 @@ export default function RoutineDetailScreen() {
                     {(() => {
                       const entry = re.exercise ? lastWorkout.data?.[re.exercise.id] : undefined;
                       return entry
-                        ? `${entry.sets} ${t('session.sets')}${entry.reps != null ? ` × ${entry.reps} ${t('session.reps')}` : ''}${entry.weight != null ? ` · ${t('routine.detail.lastSession')}: ${formatWeight(entry.weight, resolveUnit(entry.unit, settingsUnit))}` : ''}`
-                        : formatSetsRepsLabel(re.targetSets, re.targetReps);
+                        ? `${t('exercises.setCount', { count: entry.sets })}${entry.reps != null ? ` × ${t('exercises.repCount', { count: entry.reps })}` : ''}${entry.weight != null ? ` · ${t('routine.detail.lastSession')}: ${formatWeight(entry.weight, resolveUnit(entry.unit, settingsUnit))}` : ''}`
+                        : formatSetsRepsLabel(re.targetSets, re.targetReps, t);
                     })()}
                   </Text>
                 </TouchableOpacity>
