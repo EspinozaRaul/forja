@@ -2,7 +2,9 @@ package expo.modules.restchronometer
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.SystemClock
 import android.util.Log
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import expo.modules.kotlin.modules.Module
@@ -39,13 +41,22 @@ class RestChronometerModule : Module() {
     title: String,
     body: String
   ) {
+    val views = RemoteViews(context.packageName, R.layout.rest_chronometer_notification)
+    val endRealtimeMs = SystemClock.elapsedRealtime() +
+      (endTimestampMs.toLong() - System.currentTimeMillis()).coerceAtLeast(0L)
+
+    views.setChronometer(R.id.rest_chronometer_time, endRealtimeMs, null, true)
+    views.setChronometerCountDown(R.id.rest_chronometer_time, true)
+    views.setTextViewText(R.id.rest_chronometer_title, title)
+    views.setTextViewText(R.id.rest_chronometer_label, body)
+
     val notification = NotificationCompat.Builder(context, REST_CHANNEL_ID)
       .setSmallIcon(resolveSmallIcon(context))
       .setContentTitle(title)
       .setContentText(body)
-      .setWhen(endTimestampMs.toLong())
-      .setUsesChronometer(true)
-      .setChronometerCountDown(true)
+      .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+      .setCustomContentView(views)
+      .setCustomBigContentView(views)
       .setOngoing(true)
       .setOnlyAlertOnce(true)
       .build()
