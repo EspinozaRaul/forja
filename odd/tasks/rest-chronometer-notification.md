@@ -22,8 +22,9 @@ chronometer flags, so a small local Expo module is the only way.
 ## Specs
 
 - **S1 — Live countdown.** While a rest is counting down, an Android notification shows the remaining
-  time as a live chronometer (`setUsesChronometer(true)`, `setChronometerCountDown(true)`,
-  `setWhen(endTimestampMs)`), ticking without opening the app.
+  time as a live, big (≥ 32sp) chronometer in a custom `RemoteViews` layout
+  (`RemoteViews.setChronometer` + `RemoteViews.setChronometerCountDown`), ticking without opening the
+  app.
 - **S2 — Ongoing and quiet.** The notification is ongoing (`setOngoing(true)`) and does not alert
   again on update (`setOnlyAlertOnce(true)`); it uses the existing channel `rest-timer` so the
   permission and sound settings are the ones the app already asks for.
@@ -78,3 +79,25 @@ chronometer flags, so a small local Expo module is the only way.
 - Build: first run failed `:rest-chronometer:compileReleaseKotlin` (early-return inferred type); fixed
   with `?.let`. Second run: `BUILD SUCCESSFUL in 2m 55s`, autolinked `rest-chronometer (0.1.0)`.
 - **Not proven yet**: that it ticks on the phone. That is S1 and needs one rest timer running.
+
+### L3 — big number feedback and custom layout (2026-12-16)
+
+**Feedback (tested on device, Android 16):** the chronometer ticks, but the numbers are too small.
+`NotificationCompat.Builder.setUsesChronometer(true)` renders in the standard `notification_time`
+timestamp line (~12sp), so the countdown is hard to read.
+
+**Change:**
+- New layout `modules/rest-chronometer/android/src/main/res/layout/rest_chronometer_notification.xml`:
+  `rest_chronometer_time` (`36sp`, `sans-serif-medium`/bold, `fontFeatureSettings="tnum"`),
+  `rest_chronometer_title` (12sp eyebrow from `title`), `rest_chronometer_label` (14sp label from
+  `body`); theme attributes for color, 16dp horizontal / 12dp vertical padding.
+- `RestChronometerModule.kt`: builds a `RemoteViews` for that layout,
+  `views.setChronometer(R.id.rest_chronometer_time, SystemClock.elapsedRealtime() +
+  (endTimestampMs - now).coerceAtLeast(0), null, true)`,
+  `views.setChronometerCountDown(R.id.rest_chronometer_time, true)`, and sets the title/label texts.
+  Builder keeps the small icon, channel `rest-timer`, `setContentTitle`/`setContentText`,
+  `setOngoing(true)`, `setOnlyAlertOnce(true)`; adds `DecoratedCustomViewStyle`,
+  `setCustomContentView` and `setCustomBigContentView`. Removed the builder's
+  `setUsesChronometer(true)` / `setChronometerCountDown(true)` (and the now-unused `setWhen`) so the
+  standard timestamp line does not duplicate or compete with the custom chronometer.
+- JS contract unchanged (`show(endTimestampMs, title, body)` / `hide()`).
