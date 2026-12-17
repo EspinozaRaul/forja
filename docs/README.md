@@ -4,6 +4,7 @@ Empieza por acá si no sabés dónde está algo.
 
 | Quiero… | Leé |
 | --- | --- |
+| Ver qué trae cada build | [../CHANGELOG.md](../CHANGELOG.md) |
 | Saber el estado real del proyecto y qué está pendiente | [roadmap.md](roadmap.md) |
 | Escribir o tocar una pantalla sin romper el estándar | [ui-standard.md](ui-standard.md) |
 | Construir, firmar o subir un APK | [release-runbook.md](release-runbook.md) |
