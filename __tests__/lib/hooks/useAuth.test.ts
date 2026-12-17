@@ -184,6 +184,34 @@ describe('useAuth', () => {
     expect(result.current.user).toBeNull();
   });
 
+  it('clears the local identity when signOut cannot reach Supabase (offline)', async () => {
+    mockReadLastIdentity.mockResolvedValue('cached-user');
+    getSession.mockResolvedValue({ data: { session: null } });
+    signOut.mockResolvedValueOnce({ error: new Error('network down') });
+    signOut.mockResolvedValue({ error: null });
+    const client = makeClient();
+
+    const { result } = await renderHook(() => useAuth(), { wrapper: makeWrapper(client) });
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.hasLocalIdentity).toBe(true);
+
+    let response: { error: unknown } | undefined;
+    await act(async () => {
+      response = await result.current.signOut();
+    });
+
+    // The caller still learns the remote revocation failed...
+    expect(response?.error).toBeTruthy();
+    // ...but the person's explicit sign-out still signs out locally, and drops
+    // the stored Supabase session without the API call so the next launch cannot
+    // restore it.
+    expect(signOut).toHaveBeenNthCalledWith(2, { scope: 'local' });
+    expect(mockClearLastIdentity).toHaveBeenCalled();
+    expect(mockSetCurrentUserId).toHaveBeenLastCalledWith(null);
+    expect(result.current.hasLocalIdentity).toBe(false);
+  });
+
   it('keeps the cached identity when onAuthStateChange reports no session', async () => {
     let authCallback: ((event: string, session: unknown) => void) | null = null;
     onAuthStateChange.mockImplementation((callback: (event: string, session: unknown) => void) => {
