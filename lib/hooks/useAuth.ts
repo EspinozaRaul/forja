@@ -163,19 +163,30 @@ export function useAuth() {
 
   const signOut = async () => {
     const { error } = await supabase.auth.signOut();
-    if (!error) {
-      // Explicit sign-out is the only path that clears the cached identity and
-      // the scope mirror; local rows stay owned by their account (S3).
-      localIdentityRef.current = null;
-      setHasLocalIdentity(false);
-      setUser(null);
-      setSession(null);
-      setCurrentUserId(null);
-      queryClient.clear();
+    // Explicit sign-out is the person's decision, not the network's: the local
+    // clean-up runs whether or not the remote revocation succeeded. The ref goes
+    // first so a SIGNED_OUT event raised by the fallback below cannot re-adopt the
+    // cached identity (applySession keeps it only while the ref is set). Local
+    // rows stay owned by their account (S3).
+    localIdentityRef.current = null;
+    setHasLocalIdentity(false);
+    setUser(null);
+    setSession(null);
+    setCurrentUserId(null);
+    queryClient.clear();
+    try {
+      await clearLastIdentity();
+    } catch (err) {
+      if (__DEV__) console.error('Failed to clear last identity:', err);
+    }
+    if (error) {
+      // The API call failed (offline). Drop the stored Supabase session without
+      // it, or the next getSession() restores the session and writes the cached
+      // identity again.
       try {
-        await clearLastIdentity();
-      } catch (err) {
-        if (__DEV__) console.error('Failed to clear last identity:', err);
+        await supabase.auth.signOut({ scope: 'local' });
+      } catch {
+        // The local clean-up already happened; the caller gets the original error.
       }
     }
     return { error };
