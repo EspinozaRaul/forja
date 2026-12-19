@@ -761,7 +761,9 @@
   "timer": {
     "start": "Start",
     "pause": "Pause",
-    "reset": "Reset"
+    "reset": "Reset",
+    "resetConfirmTitle": "Reset timer?",
+    "resetConfirmMessage": "The timer will be set to zero and saved state cleared."
   },
   "setLogger": {
     "serie": "SET",
