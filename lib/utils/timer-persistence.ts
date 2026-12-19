@@ -8,7 +8,10 @@ export interface SessionTimerState {
   startTimestamp: number; // Date.now() when timer started
   pausedElapsed: number; // elapsed seconds when paused (0 if running)
   isRunning: boolean;
+  lastSeenAt?: number; // Date.now() of the last save/heartbeat while running
 }
+
+export const MAX_RESTORE_GAP_MS = 2 * 60 * 60 * 1000;
 
 export interface RestTimerState {
   sessionId: string;
@@ -43,9 +46,11 @@ export async function clearSessionTimer(): Promise<void> {
 /**
  * Elapsed seconds to restore from a persisted session timer at instant `now`.
  *
- * A running timer keeps whatever was already banked plus everything since its last
- * start (including time the app spent killed). A paused timer keeps only its banked
- * elapsed, so a long wall-clock gap adds nothing. No saved state restores zero.
+ * A running timer keeps whatever was already banked plus time since its last
+ * start (including time the app spent killed), capped at MAX_RESTORE_GAP_MS
+ * past `lastSeenAt` (or the start for legacy state without a heartbeat).
+ * A paused timer keeps only its banked elapsed, so a long wall-clock gap adds
+ * nothing. No saved state restores zero.
  */
 export function computeRestoredElapsed(
   state: SessionTimerState | null | undefined,
@@ -53,7 +58,12 @@ export function computeRestoredElapsed(
 ): number {
   if (!state) return 0;
   if (!state.isRunning) return state.pausedElapsed;
-  const elapsedSinceStart = Math.floor((now - state.startTimestamp) / 1000);
+  const lastSeen = state.lastSeenAt ?? state.startTimestamp;
+  const creditedUntil = Math.min(now, lastSeen + MAX_RESTORE_GAP_MS);
+  const elapsedSinceStart = Math.max(
+    0,
+    Math.floor((creditedUntil - state.startTimestamp) / 1000)
+  );
   return state.pausedElapsed + elapsedSinceStart;
 }
 

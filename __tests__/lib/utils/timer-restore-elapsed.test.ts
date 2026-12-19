@@ -1,5 +1,6 @@
 import {
   computeRestoredElapsed,
+  MAX_RESTORE_GAP_MS,
   type SessionTimerState,
 } from '../../../lib/utils/timer-persistence';
 
@@ -50,5 +51,29 @@ describe('computeRestoredElapsed (bug C2: restore must absorb accumulated time)'
     const saved = savedState({ startTimestamp: 2_000_000, pausedElapsed: 300, isRunning: true });
 
     expect(computeRestoredElapsed(saved, 2_000_000 + 2 * 60 * 60 * 1000)).toBe(300 + 2 * 60 * 60);
+  });
+
+  it('caps the wall-clock credit at MAX_RESTORE_GAP_MS (2 h) when the gap is larger', () => {
+    const saved = savedState({ startTimestamp: 1_000_000, pausedElapsed: 30, isRunning: true });
+    const threeHoursLater = 1_000_000 + 3 * 60 * 60 * 1000;
+
+    expect(computeRestoredElapsed(saved, threeHoursLater)).toBe(
+      30 + MAX_RESTORE_GAP_MS / 1000
+    );
+  });
+
+  it('anchors the cap at lastSeenAt when it is later than the start', () => {
+    const start = 1_000_000;
+    const lastSeenAt = start + 10_000;
+    const saved = savedState({
+      startTimestamp: start,
+      lastSeenAt,
+      pausedElapsed: 0,
+      isRunning: true,
+    });
+
+    expect(computeRestoredElapsed(saved, lastSeenAt + 3 * 60 * 60 * 1000)).toBe(
+      10 + MAX_RESTORE_GAP_MS / 1000
+    );
   });
 });

@@ -646,7 +646,9 @@
   "timer": {
     "start": "Iniciar",
     "pause": "Pausar",
-    "reset": "Reiniciar"
+    "reset": "Reiniciar",
+    "resetConfirmTitle": "¿Reiniciar cronómetro?",
+    "resetConfirmMessage": "Se pondrá el tiempo en cero y se borrará el estado guardado."
   },
   "setLogger": {
     "serie": "SERIE",
