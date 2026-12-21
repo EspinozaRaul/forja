@@ -8,7 +8,7 @@
 // Bump `SCHEMA_VERSION` whenever the shape changes: a later layer (identity
 // columns, etc.) is expected to add a version and extend the manifest with it.
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export interface SchemaColumn {
   name: string;
@@ -46,6 +46,7 @@ export const MIGRATION_ADDED_COLUMNS: Record<string, string[]> = {
   routine_folders: ['user_id', 'uuid', 'updated_at', 'deleted_at'],
   body_measurements: ['user_id', 'uuid', 'updated_at', 'deleted_at'],
   progress_photos: ['user_id', 'uuid', 'updated_at', 'deleted_at'],
+  progression_rules: ['uuid', 'updated_at', 'deleted_at'],
 };
 
 // Indexes that `runSchemaMigrations` creates on databases that predate them.
@@ -64,6 +65,7 @@ export const MIGRATION_ADDED_INDEXES: Record<string, string[]> = {
   sets: ['sets_uuid_idx'],
   body_measurements: ['body_measurements_uuid_idx'],
   progress_photos: ['progress_photos_uuid_idx'],
+  progression_rules: ['progression_rules_uuid_idx'],
 };
 
 export const SCHEMA_MANIFEST: SchemaTable[] = [
@@ -257,5 +259,23 @@ export const SCHEMA_MANIFEST: SchemaTable[] = [
       { name: 'deleted_at', type: 'INTEGER', notNull: 0, pk: 0, dfltValue: null },
     ],
     indexes: [{ name: 'progress_photos_uuid_idx', unique: 1, columns: ['uuid'] }],
+  },
+  {
+    name: 'progression_rules',
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: 0, pk: 1, dfltValue: null },
+      { name: 'user_id', type: 'TEXT', notNull: 0, pk: 0, dfltValue: null },
+      { name: 'exercise_id', type: 'INTEGER', notNull: 1, pk: 0, dfltValue: null },
+      { name: 'rep_min', type: 'INTEGER', notNull: 1, pk: 0, dfltValue: null },
+      { name: 'rep_max', type: 'INTEGER', notNull: 1, pk: 0, dfltValue: null },
+      { name: 'increment', type: 'REAL', notNull: 1, pk: 0, dfltValue: null },
+      { name: 'deload_after', type: 'INTEGER', notNull: 0, pk: 0, dfltValue: '3' },
+      { name: 'deload_percent', type: 'INTEGER', notNull: 0, pk: 0, dfltValue: '10' },
+      { name: 'created_at', type: 'INTEGER', notNull: 1, pk: 0, dfltValue: null },
+      { name: 'uuid', type: 'TEXT', notNull: 0, pk: 0, dfltValue: null },
+      { name: 'updated_at', type: 'INTEGER', notNull: 0, pk: 0, dfltValue: null },
+      { name: 'deleted_at', type: 'INTEGER', notNull: 0, pk: 0, dfltValue: null },
+    ],
+    indexes: [{ name: 'progression_rules_uuid_idx', unique: 1, columns: ['uuid'] }],
   },
 ];

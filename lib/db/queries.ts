@@ -1,4 +1,4 @@
-import { eq, desc, asc, sql, and, lte, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { eq, desc, asc, sql, and, or, lte, inArray, isNotNull, isNull } from 'drizzle-orm';
 import {
   categories,
   exercises,
@@ -10,7 +10,9 @@ import {
   sets,
   bodyMeasurements,
   progressPhotos,
+  progressionRules,
 } from './schema';
+import type { ProgressionHistoryEntry, ProgressionRuleInput } from '../progression/engine';
 import { db } from './index';
 import { countVisibleSets } from '../utils/routine-diff';
 import { DEFAULT_TARGET_SETS, DEFAULT_TARGET_REPS } from '../constants/routine-defaults';
@@ -1548,6 +1550,166 @@ export async function getLastSetsPerExercise(
   return result;
 }
 
+// ─── Progression Rules ─────────────────────────────────
+
+function validateProgressionRule(rule: ProgressionRuleInput): void {
+  if (!Number.isFinite(rule.repMin) || rule.repMin < 1) {
+    throw new Error('repMin must be at least 1');
+  }
+  if (!Number.isFinite(rule.repMax) || rule.repMax < rule.repMin) {
+    throw new Error('repMax must be greater than or equal to repMin');
+  }
+  if (!Number.isFinite(rule.increment) || rule.increment <= 0) {
+    throw new Error('increment must be greater than 0');
+  }
+  if (
+    rule.deloadAfter !== undefined &&
+    (!Number.isFinite(rule.deloadAfter) || rule.deloadAfter < 1)
+  ) {
+    throw new Error('deloadAfter must be at least 1');
+  }
+  if (
+    rule.deloadPercent !== undefined &&
+    (!Number.isFinite(rule.deloadPercent) || rule.deloadPercent < 0)
+  ) {
+    throw new Error('deloadPercent must not be negative');
+  }
+}
+
+export async function getProgressionRules() {
+  return db
+    .select()
+    .from(progressionRules)
+    .where(
+      and(
+        ownedByCurrentUser(progressionRules.userId),
+        isNull(progressionRules.deletedAt)
+      )
+    );
+}
+
+/**
+ * Creates or replaces the active user's rule for one exercise. A previous live
+ * rule for the same (user, exercise) is tombstoned first, so at most one live
+ * rule exists; `null` tombstones the live rule and writes nothing new.
+ */
+export async function setProgressionRule(
+  exerciseId: number,
+  rule: ProgressionRuleInput | null
+) {
+  if (rule !== null) validateProgressionRule(rule);
+
+  return db.transaction((tx) => {
+    const timestamp = now();
+    tx.update(progressionRules)
+      .set({ deletedAt: timestamp, updatedAt: timestamp })
+      .where(
+        and(
+          eq(progressionRules.exerciseId, exerciseId),
+          ownedByCurrentUser(progressionRules.userId),
+          isNull(progressionRules.deletedAt)
+        )
+      )
+      .run();
+
+    if (rule === null) return [];
+
+    return tx
+      .insert(progressionRules)
+      .values({
+        userId: getCurrentUserId(),
+        exerciseId,
+        repMin: rule.repMin,
+        repMax: rule.repMax,
+        increment: rule.increment,
+        deloadAfter: rule.deloadAfter ?? 3,
+        deloadPercent: rule.deloadPercent ?? 10,
+        createdAt: timestamp,
+        uuid: uuid(),
+        updatedAt: timestamp,
+      })
+      .returning()
+      .all();
+  });
+}
+
+/**
+ * For each requested exercise, returns up to `sessionsPerExercise` completed
+ * sessions (newest-first) as `{ weight, reps }`. Same ownership/completed
+ * filters as `getLastSetsPerExercise`, but only completed working sets count
+ * (linear method, non-null weight and reps); sessions with no working sets are
+ * skipped, and the entry weight is the max working-set weight of that session.
+ */
+export async function getRecentExerciseSets(
+  exerciseIds: number[],
+  sessionsPerExercise = 4
+): Promise<Record<number, ProgressionHistoryEntry[]>> {
+  const result: Record<number, ProgressionHistoryEntry[]> = {};
+  for (const id of exerciseIds) result[id] = [];
+  if (exerciseIds.length === 0 || sessionsPerExercise <= 0) return result;
+
+  const rows = await db
+    .select({
+      exerciseId: sessionExercises.exerciseId,
+      sessionExerciseId: sessionExercises.id,
+      setNumber: sets.setNumber,
+      reps: sets.reps,
+      weight: sets.weight,
+    })
+    .from(sessionExercises)
+    .innerJoin(sessions, eq(sessionExercises.sessionId, sessions.id))
+    .innerJoin(sets, eq(sets.sessionExerciseId, sessionExercises.id))
+    .where(
+      and(
+        inArray(sessionExercises.exerciseId, exerciseIds),
+        isNotNull(sessions.completedAt),
+        ownedByCurrentUser(sessions.userId),
+        isNull(sessions.deletedAt),
+        isNull(sessionExercises.deletedAt),
+        eq(sets.completed, true),
+        isNotNull(sets.weight),
+        isNotNull(sets.reps),
+        or(isNull(sets.method), eq(sets.method, 'linear')),
+        isNull(sets.deletedAt)
+      )
+    )
+    .orderBy(desc(sessions.completedAt), desc(sessionExercises.id), asc(sets.setNumber));
+
+  const byExercise = new Map<
+    number,
+    Array<{ sessionExerciseId: number; weight: number; reps: number[] }>
+  >();
+  const seen = new Map<number, Map<number, number>>();
+
+  for (const row of rows) {
+    const weight = row.weight as number;
+    const reps = row.reps as number;
+    const entries = byExercise.get(row.exerciseId) ?? [];
+    const indexBySe = seen.get(row.exerciseId) ?? new Map<number, number>();
+    const existingIndex = indexBySe.get(row.sessionExerciseId);
+
+    if (existingIndex === undefined) {
+      indexBySe.set(row.sessionExerciseId, entries.length);
+      entries.push({ sessionExerciseId: row.sessionExerciseId, weight, reps: [reps] });
+    } else {
+      const entry = entries[existingIndex];
+      if (weight > entry.weight) entry.weight = weight;
+      entry.reps.push(reps);
+    }
+
+    byExercise.set(row.exerciseId, entries);
+    seen.set(row.exerciseId, indexBySe);
+  }
+
+  for (const [exerciseId, entries] of byExercise) {
+    result[exerciseId] = entries
+      .slice(0, sessionsPerExercise)
+      .map(({ weight, reps }) => ({ weight, reps }));
+  }
+
+  return result;
+}
+
 // ─── Duplicate Session Data ────────────────────────────
 
 export async function duplicateSessionData(
@@ -2623,6 +2785,7 @@ export async function deleteUserLocalData(userId: string): Promise<string[]> {
     tx.delete(routines).where(eq(routines.userId, userId)).run();
     tx.delete(routineFolders).where(eq(routineFolders.userId, userId)).run();
 
+    tx.delete(progressionRules).where(eq(progressionRules.userId, userId)).run();
     tx.delete(bodyMeasurements).where(eq(bodyMeasurements.userId, userId)).run();
     tx.delete(progressPhotos).where(eq(progressPhotos.userId, userId)).run();
     tx.delete(exercises).where(eq(exercises.userId, userId)).run();

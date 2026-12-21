@@ -171,3 +171,20 @@ export const progressPhotos = sqliteTable('progress_photos', {
   updatedAt: integer('updated_at', { mode: 'timestamp' }), // unix seconds
   deletedAt: integer('deleted_at', { mode: 'timestamp' }), // tombstone, unix seconds
 });
+
+export const progressionRules = sqliteTable('progression_rules', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  userId: text('user_id'),
+  exerciseId: integer('exercise_id')
+    .references(() => exercises.id, { onDelete: 'cascade' })
+    .notNull(),
+  repMin: integer('rep_min').notNull(),
+  repMax: integer('rep_max').notNull(),
+  increment: real('increment').notNull(),
+  deloadAfter: integer('deload_after').default(3),
+  deloadPercent: integer('deload_percent').default(10),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+  uuid: text('uuid'), // cross-system identity
+  updatedAt: integer('updated_at', { mode: 'timestamp' }), // unix seconds
+  deletedAt: integer('deleted_at', { mode: 'timestamp' }), // tombstone, unix seconds
+});
