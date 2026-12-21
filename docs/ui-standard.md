@@ -275,11 +275,11 @@ the principle, not copying its structure literally.
 
 **This is the target, not the state of the repo.** The divergences below were
 measured, not guessed, and each is its own migration work unit. `<Button>` is used
-27 times, and all 27 call sites choose a variant explicitly — none falls through to
+29 times, and all 29 call sites choose a variant explicitly — none falls through to
 `primary`. The `compact` size is passed at 7 call sites. 31 files still mount a bare
-`TouchableOpacity` (129 tags in total) and 28 of them paint their own
+`TouchableOpacity` (130 tags in total) and 28 of them paint their own
 `backgroundColor`, so most buttons in the app are not the button. `borderRadius.md`
-(83), `.lg` (37) and `.full` (22) still compete for the same rectangular job. No
+(83), `.lg` (38) and `.full` (22) still compete for the same rectangular job. No
 named text glyph (`✕`, `›`, `←`, `×`, `↻`) survives as an action: the remaining
 occurrences are separators inside strings the app composes, which the boundary above
 allows. **The ASCII arrow class is closed too.** The three standalone arrows that once
@@ -298,28 +298,28 @@ paragraph cannot go stale silently again.
 
 ```text
 <!-- ui-metrics:begin -->
-modals = 18
-buttonCallsites = 27
-buttonVariants = 27
+modals = 19
+buttonCallsites = 29
+buttonVariants = 29
 buttonVariantFallthroughs = 0
 buttonCompactCallsites = 7
-pressables = 176
+pressables = 179
 pressableAuditDenominator = 33
 bareTouchableOpacityFiles = 31
-bareTouchableOpacityTags = 129
+bareTouchableOpacityTags = 130
 ownBackgroundColorFiles = 28
 radiusMd = 83
-radiusLg = 37
+radiusLg = 38
 radiusFull = 23
 glyphActions = 0
 glyphAsciiCandidates = 0
 unlabelledInteractive = 0
-accessibilityLabelSites = 120
+accessibilityLabelSites = 127
 accessibilityHintSites = 35
 accessibilityHintKeys = 29
 roleHeaderOccurrences = 0
-catalogueKeysEs = 703
-catalogueKeysEn = 703
+catalogueKeysEs = 722
+catalogueKeysEn = 722
 <!-- ui-metrics:end -->
 ```
 

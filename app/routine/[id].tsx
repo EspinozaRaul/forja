@@ -20,6 +20,10 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { QueryState } from '../../components/ui/QueryState';
 import { haptics } from '../../lib/utils/haptics';
 import { useSettings } from '../../lib/utils/settings';
+import { useProgressionRules, useProgressionSuggestions, useSetProgressionRule } from '../../lib/hooks/useProgression';
+import { ProgressionRuleModal } from '../../components/ProgressionRuleModal';
+import { formatProgressionSuggestion } from '../../components/ProgressionSuggestion';
+import type { ProgressionRuleInput } from '../../lib/progression/engine';
 import { resolveUnit, formatWeight } from '../../lib/utils/weight-unit';
 import { getExerciseName } from '../../lib/utils/exercise-names';
 import { DEFAULT_TARGET_SETS, DEFAULT_TARGET_REPS, formatSetsRepsLabel } from '../../lib/constants/routine-defaults';
@@ -72,6 +76,13 @@ export default function RoutineDetailScreen() {
   const createSet = useCreateSet();
   const { data: lastSession } = useLastSessionForRoutine(routineId);
   const duplicateSessionData = useDuplicateSessionData();
+  const { data: progressionRules } = useProgressionRules();
+  const progressionExerciseIds = useMemo(
+    () => routineExercises?.map((re) => re.exerciseId) ?? [],
+    [routineExercises]
+  );
+  const { data: progressionSuggestions } = useProgressionSuggestions(progressionExerciseIds);
+  const setProgressionRule = useSetProgressionRule();
   const settings = useSettings();
   const settingsUnit = settings.data.weightUnit;
 
@@ -86,6 +97,7 @@ export default function RoutineDetailScreen() {
   // here silently disables the muscle filter.
   const [pickerState, setPickerState] = useState({ search: '', selectedMuscle: 'all', selectedIds: [] as number[] });
   const [showStartModal, setShowStartModal] = useState(false);
+  const [progressionExerciseId, setProgressionExerciseId] = useState<number | null>(null);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [replaceIndex, setReplaceIndex] = useState<number | null>(null);
   const replaceExercise = useReplaceRoutineExercise();
@@ -98,6 +110,36 @@ export default function RoutineDetailScreen() {
       .map((re) => ({ ...re, exercise: exerciseMap.get(re.exerciseId) }))
       .sort((a, b) => a.order - b.order);
   }, [routineExercises, allExercises]);
+
+  const progressionModalExercise =
+    progressionExerciseId === null
+      ? undefined
+      : routineExercisesWithDetails.find((re) => re.exerciseId === progressionExerciseId);
+  const progressionRuleRow =
+    progressionExerciseId === null
+      ? undefined
+      : progressionRules?.find((row) => row.exerciseId === progressionExerciseId);
+  const progressionModalRule = progressionRuleRow
+    ? {
+        repMin: progressionRuleRow.repMin,
+        repMax: progressionRuleRow.repMax,
+        increment: progressionRuleRow.increment,
+        deloadAfter: progressionRuleRow.deloadAfter ?? 3,
+        deloadPercent: progressionRuleRow.deloadPercent ?? 10,
+      }
+    : null;
+
+  const handleSaveProgressionRule = async (rule: ProgressionRuleInput | null) => {
+    if (progressionExerciseId === null) return;
+    try {
+      await haptics.press();
+      await setProgressionRule.mutateAsync({ exerciseId: progressionExerciseId, rule });
+      setProgressionExerciseId(null);
+    } catch {
+      await haptics.error();
+      showAlert(t('common.error'), t('progression.saveFailed'));
+    }
+  };
 
   const handleStartEdit = () => {
     if (routine) {
@@ -454,6 +496,28 @@ export default function RoutineDetailScreen() {
                         : formatSetsRepsLabel(re.targetSets, re.targetReps, t);
                     })()}
                   </Text>
+                  {(() => {
+                    const suggestion = progressionSuggestions?.[re.exerciseId];
+                    if (!suggestion) return null;
+                    return (
+                      <Text style={{ fontSize: fontSizes.sm, fontFamily: fonts.body, color: colors.text.muted, marginTop: spacing.xs }}>
+                        {formatProgressionSuggestion(
+                          suggestion,
+                          resolveUnit(re.exercise?.unit, settingsUnit),
+                          t
+                        )}
+                      </Text>
+                    );
+                  })()}
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={(e) => { e.stopPropagation(); setProgressionExerciseId(re.exerciseId); }}
+                  hitSlop={6}
+                  accessibilityLabel={t('progression.action')}
+                  accessibilityRole="button"
+                  style={{ padding: spacing.sm }}
+                >
+                  <Ionicons name="trending-up" size={14} color={colors.accent.primary} />
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={(e) => { e.stopPropagation(); setReplaceIndex(index); setShowPicker(true); }}
@@ -570,6 +634,18 @@ export default function RoutineDetailScreen() {
           </View>
         </View>
       </Modal>
+
+      {progressionModalExercise && (
+        <ProgressionRuleModal
+          key={progressionModalExercise.exerciseId}
+          visible
+          rule={progressionModalRule}
+          unit={resolveUnit(progressionModalExercise.exercise?.unit, settingsUnit)}
+          saving={setProgressionRule.isPending}
+          onClose={() => setProgressionExerciseId(null)}
+          onSave={handleSaveProgressionRule}
+        />
+      )}
     </Screen>
     <ConfirmDialog
       visible={dialog.visible}
