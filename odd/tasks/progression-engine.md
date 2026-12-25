@@ -112,3 +112,43 @@ add load, stalls trigger a deload; each target explains why it is that number.
   `useProgressionSuggestions`.
 - Tests: 19 engine, 8 db, 4 hooks. Gate at that point: 94 suites / 776 tests.
 - Final gate: 95 suites / 786 tests, `tsc` 0.
+
+## Follow-up (S8) — 2026-12-25
+
+Owner tested code 33: found «Progresión» and saved a rule, but asked *«en la pantalla no se
+refleja… no entiendo dónde se refleja en la parte que anoto mi rutina normal»*. v1 only draws the
+line in the routine detail and only when history exists, so:
+
+- **S8a** — `app/session/[id].tsx`: each exercise block shows the same translated suggestion line
+  (`formatProgressionSuggestion`) when a rule + suggestion exist for that exercise (same
+  `useProgressionRules` + `useProgressionSuggestions` the routine detail uses).
+- **S8b** — `app/routine/[id].tsx`: when a rule exists for the exercise but the suggestion is
+  `null` (no completed working sets yet), show a muted hint instead of nothing: «Progresión activa ·
+  marcá una serie completada para ver el próximo objetivo» / EN equivalent (new `progression.*` key).
+- Tests: component tests for both; i18n both languages; metrics counts re-measured.
++
++### L4 — host (S8)
++
++- `app/session/[id].tsx` — calls `useProgressionRules()` + `useProgressionSuggestions(sessionExerciseIds)`
++  above the loading guard; each standalone exercise card gets its suggestion only when a rule exists
++  and the suggestion map value is non-null (read-only, no modal). `SupersetBlock` pairs are unchanged.
++- `components/session/SessionExerciseItem.tsx` — optional `progressionSuggestion` prop renders
++  `formatProgressionSuggestion(suggestion, unit, t)` as a muted `fontSizes.sm` line directly under
++  the exercise-name row, above notes/sets; unit is the item's existing
++  `resolveUnit(exercise?.unit, settings.weightUnit)`. "Anterior" placeholders and set logging untouched.
++- `app/routine/[id].tsx` — the row's suggestion cell now renders `progression.noHistoryHint` when a
++  rule exists for the exercise and the suggestion is `null`; no rule → nothing, as before.
++- `lib/i18n/es.json` / `lib/i18n/en.json` — new `progression.noHistoryHint` (es «Progresión activa ·
++  marcá una serie completada para ver el próximo objetivo», en «Progression on · mark a completed set
++  to see the next target»); both catalogues 723 keys.
++- `docs/ui-standard.md` — metrics re-measured: `catalogueKeysEs/En 723`; every other count unchanged
++  (`modals 19`, `buttonCallsites 29`, `pressables 179`, `bareTouchableOpacityTags 130`, `radiusLg 38`,
++  `accessibilityLabelSites 127`).
++- Tests: 2 new routine-detail hint cases in `__tests__/components/progression-ui.test.tsx`; new
++  `__tests__/components/session-progression-line.test.tsx` (3 cases, session screen with real
++  `SessionExerciseItem`); the two existing session-screen suites now stub `useProgression` in their
++  hook mocks.
++- RED observed: the hint case failed (`getAllByText('progression.noHistoryHint')` found nothing) and
++  the two session-line positive cases failed (`findByText('Próximo: 12.5 kg × 8–12')` timed out) before
++  the implementation. GREEN: progression-ui 12/12, session-progression-line 3/3. Full gate:
++  96 suites / 791 tests / 0 failed, `npx tsc --noEmit` exit 0.

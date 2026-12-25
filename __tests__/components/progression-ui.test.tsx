@@ -250,6 +250,24 @@ describe('routine detail progression UI', () => {
     expect(screen.getByText('Deload: 90 kg × 8–12')).toBeTruthy();
   });
 
+  it('shows the no-history hint when a rule exists but the suggestion is null', async () => {
+    mockUseProgressionRules.mockReturnValue({ data: [EXISTING_RULE] });
+    mockUseProgressionSuggestions.mockReturnValue({ data: { 1: null, 2: null, 3: null } });
+    await render(React.createElement(RoutineDetailScreen));
+
+    // Only exercise 1 has a rule, so only its row carries the hint.
+    expect(
+      screen.getAllByText(i18n.t('progression.noHistoryHint'))
+    ).toHaveLength(1);
+    expect(screen.queryByText('Próximo: 102.5 kg × 8–12')).toBeNull();
+  });
+
+  it('shows no progression hint for an exercise without a rule', async () => {
+    await render(React.createElement(RoutineDetailScreen));
+
+    expect(screen.queryByText(i18n.t('progression.noHistoryHint'))).toBeNull();
+  });
+
   it('offers the Progresión action on every row even without a rule', async () => {
     mockUseProgressionSuggestions.mockReturnValue({ data: {} });
     await render(React.createElement(RoutineDetailScreen));

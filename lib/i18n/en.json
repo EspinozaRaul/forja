@@ -365,6 +365,7 @@
   "progression": {
     "action": "Progression",
     "saveFailed": "Failed to save the progression rule",
+    "noHistoryHint": "Progression on · mark a completed set to see the next target",
     "suggestion": {
       "increase": "Next: {{weight}} × {{repsMin}}–{{repsMax}}",
       "buildReps": "Stay at {{weight}} · aim for {{targetReps}} reps",

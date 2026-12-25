@@ -28,11 +28,16 @@ import { IntensityMethodPicker, type IntensityMethod } from '../../components/In
 import { Button } from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { CollapseChevron } from '../../components/session/CollapseChevron';
+import { formatProgressionSuggestion } from '../../components/ProgressionSuggestion';
+import type { ProgressionSuggestion } from '../../lib/progression/engine';
 import type { SessionExercise, Set, Exercise } from '../../lib/types';
 
-export function SessionExerciseItem({ sessionExercise, sessionId, previousWeightFor, maxWeightFor, onSetCompleted, onNewRecord, onReplace, onDragTap, isDragging, onPairSuperset, onDelete }: {
+export function SessionExerciseItem({ sessionExercise, sessionId, previousWeightFor, maxWeightFor, onSetCompleted, onNewRecord, onReplace, onDragTap, isDragging, onPairSuperset, onDelete, progressionSuggestion }: {
   sessionExercise: SessionExercise;
   sessionId: number;
+  // Read-only progression line (S8a): rendered under the exercise name when the
+  // exercise has both a rule and a suggestion; the session never opens the modal.
+  progressionSuggestion?: ProgressionSuggestion | null;
   previousWeightFor?: (exerciseId: number, setNumber: number) => { weight: number | null; reps: number | null; rir: number | null; method: string | null; partialReps?: number | null } | undefined;
   maxWeightFor?: (exerciseId: number) => number | null;
   onSetCompleted?: (exerciseName: string, restTime: number) => void;
@@ -495,6 +500,12 @@ export function SessionExerciseItem({ sessionExercise, sessionId, previousWeight
           <CollapseChevron collapsed={collapsed} onPress={toggleCollapsed} />
         </View>
       </View>
+
+      {progressionSuggestion && (
+        <Text style={{ fontSize: fontSizes.sm, fontFamily: fonts.body, color: colors.text.muted, marginBottom: spacing.sm }}>
+          {formatProgressionSuggestion(progressionSuggestion, unit, t)}
+        </Text>
+      )}
 
       {/* Exercise notes */}
       <ExerciseNotes

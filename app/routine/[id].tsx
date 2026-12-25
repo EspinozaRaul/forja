@@ -498,14 +498,24 @@ export default function RoutineDetailScreen() {
                   </Text>
                   {(() => {
                     const suggestion = progressionSuggestions?.[re.exerciseId];
-                    if (!suggestion) return null;
+                    if (suggestion) {
+                      return (
+                        <Text style={{ fontSize: fontSizes.sm, fontFamily: fonts.body, color: colors.text.muted, marginTop: spacing.xs }}>
+                          {formatProgressionSuggestion(
+                            suggestion,
+                            resolveUnit(re.exercise?.unit, settingsUnit),
+                            t
+                          )}
+                        </Text>
+                      );
+                    }
+                    // A rule without any completed working sets yet has nothing to
+                    // suggest; say so instead of leaving the row silent.
+                    const hasRule = progressionRules?.some((row) => row.exerciseId === re.exerciseId) ?? false;
+                    if (!hasRule) return null;
                     return (
                       <Text style={{ fontSize: fontSizes.sm, fontFamily: fonts.body, color: colors.text.muted, marginTop: spacing.xs }}>
-                        {formatProgressionSuggestion(
-                          suggestion,
-                          resolveUnit(re.exercise?.unit, settingsUnit),
-                          t
-                        )}
+                        {t('progression.noHistoryHint')}
                       </Text>
                     );
                   })()}
