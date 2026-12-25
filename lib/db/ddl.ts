@@ -176,4 +176,21 @@ CREATE TABLE IF NOT EXISTS progress_photos (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS progress_photos_uuid_idx ON progress_photos (uuid);
+
+CREATE TABLE IF NOT EXISTS progression_rules (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT,
+  exercise_id INTEGER NOT NULL REFERENCES exercises(id) ON DELETE CASCADE,
+  rep_min INTEGER NOT NULL,
+  rep_max INTEGER NOT NULL,
+  increment REAL NOT NULL,
+  deload_after INTEGER DEFAULT 3,
+  deload_percent INTEGER DEFAULT 10,
+  created_at INTEGER NOT NULL,
+  uuid TEXT,
+  updated_at INTEGER,
+  deleted_at INTEGER
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS progression_rules_uuid_idx ON progression_rules (uuid);
 `;

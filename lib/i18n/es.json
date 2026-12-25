@@ -848,6 +848,31 @@
       }
     }
   },
+  "progression": {
+    "action": "Progresión",
+    "saveFailed": "Error al guardar la regla de progresión",
+    "suggestion": {
+      "increase": "Próximo: {{weight}} × {{repsMin}}–{{repsMax}}",
+      "buildReps": "Seguí {{weight}} · apuntá a {{targetReps}} reps",
+      "deload": "Deload: {{weight}} × {{repsMin}}–{{repsMax}}"
+    },
+    "modal": {
+      "title": "Progresión",
+      "toggleLabel": "Activar regla de progresión",
+      "enabled": "Activada",
+      "disabled": "Desactivada",
+      "repMin": "Reps mínimas",
+      "repMax": "Reps máximas",
+      "increment": "Incremento ({{unit}})",
+      "deloadAfter": "Sesiones para descarga",
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "invalidRepMin": "Las reps mínimas deben ser un entero mayor o igual a 1",
+      "invalidRepMax": "Las reps máximas deben ser un entero mayor o igual a las mínimas",
+      "invalidIncrement": "El incremento debe ser un número mayor que 0",
+      "invalidDeloadAfter": "Las sesiones para descarga deben ser un entero mayor o igual a 1"
+    }
+  },
   "settings": {
     "title": "Ajustes",
     "account": "Cuenta",

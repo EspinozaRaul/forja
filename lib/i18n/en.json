@@ -362,6 +362,31 @@
       "ajuste": "Adjustment"
     }
   },
+  "progression": {
+    "action": "Progression",
+    "saveFailed": "Failed to save the progression rule",
+    "suggestion": {
+      "increase": "Next: {{weight}} × {{repsMin}}–{{repsMax}}",
+      "buildReps": "Stay at {{weight}} · aim for {{targetReps}} reps",
+      "deload": "Deload: {{weight}} × {{repsMin}}–{{repsMax}}"
+    },
+    "modal": {
+      "title": "Progression",
+      "toggleLabel": "Enable progression rule",
+      "enabled": "On",
+      "disabled": "Off",
+      "repMin": "Minimum reps",
+      "repMax": "Maximum reps",
+      "increment": "Increment ({{unit}})",
+      "deloadAfter": "Sessions before deload",
+      "save": "Save",
+      "cancel": "Cancel",
+      "invalidRepMin": "Minimum reps must be a whole number of at least 1",
+      "invalidRepMax": "Maximum reps must be a whole number at least the minimum",
+      "invalidIncrement": "Increment must be a number greater than 0",
+      "invalidDeloadAfter": "Sessions before deload must be a whole number of at least 1"
+    }
+  },
   "settings": {
     "title": "Settings",
     "language": "Language",

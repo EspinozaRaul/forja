@@ -84,6 +84,9 @@ export function runSchemaMigrations(database: SchemaMigrationDatabase): void {
   addColumn('ALTER TABLE progress_photos ADD COLUMN uuid TEXT');
   addColumn('ALTER TABLE progress_photos ADD COLUMN updated_at INTEGER');
   addColumn('ALTER TABLE progress_photos ADD COLUMN deleted_at INTEGER');
+  addColumn('ALTER TABLE progression_rules ADD COLUMN uuid TEXT');
+  addColumn('ALTER TABLE progression_rules ADD COLUMN updated_at INTEGER');
+  addColumn('ALTER TABLE progression_rules ADD COLUMN deleted_at INTEGER');
 
   // The identity layer's uuid uniqueness. Runs after the ALTERs above, so the
   // column always exists; `CREATE UNIQUE INDEX IF NOT EXISTS` is idempotent and
@@ -107,5 +110,8 @@ export function runSchemaMigrations(database: SchemaMigrationDatabase): void {
   );
   addIndex(
     'CREATE UNIQUE INDEX IF NOT EXISTS progress_photos_uuid_idx ON progress_photos (uuid)'
+  );
+  addIndex(
+    'CREATE UNIQUE INDEX IF NOT EXISTS progression_rules_uuid_idx ON progression_rules (uuid)'
   );
 }
