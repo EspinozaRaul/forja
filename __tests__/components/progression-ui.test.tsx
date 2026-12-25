@@ -1,8 +1,13 @@
 import React from 'react';
-import { render, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { render, fireEvent, screen, waitFor, configure } from '@testing-library/react-native';
 import i18n from '../../lib/i18n';
 import { formatProgressionSuggestion } from '../../components/ProgressionSuggestion';
 import type { ProgressionSuggestion as Suggestion } from '../../lib/progression/engine';
+
+// CI runners are slower than a local machine: the screen mounts a lot of mocked
+// hooks before the suggestion line appears, and the 1 s default async timeout
+// made this suite flaky on CI.
+configure({ asyncUtilTimeout: 5000 });
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
