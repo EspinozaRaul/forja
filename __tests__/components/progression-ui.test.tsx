@@ -8,6 +8,17 @@ import type { ProgressionSuggestion as Suggestion } from '../../lib/progression/
 // hooks before the suggestion line appears, and the 1 s default async timeout
 // made this suite flaky on CI.
 configure({ asyncUtilTimeout: 5000 });
+// The first render of this screen loads a large module graph; a cold CI
+// runner can take seconds, and the 5 s Jest default aborts the test before
+// findByText reports. Give the suite room.
+jest.setTimeout(20000);
+
+// CI runs on an English locale: expo-localization starts i18n in 'en' and the
+// async getSettings() override races the first query. Pin Spanish so the suite
+// does not depend on the runner's locale.
+beforeAll(async () => {
+  await i18n.changeLanguage('es');
+});
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
