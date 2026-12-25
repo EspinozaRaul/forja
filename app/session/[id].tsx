@@ -1,7 +1,7 @@
 import { Text, View, TouchableOpacity, Modal, Pressable, ScrollView, BackHandler, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { KeyboardAwareScrollView, KeyboardStickyView, useKeyboardState } from 'react-native-keyboard-controller';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
@@ -13,6 +13,8 @@ import { useSession, useSessionExercises, useSessionExercisesWithSets, useComple
 const SESSION_KEY = ['sessions'];
 import { useExercises, useMaxWeightByExerciseIds, useLastWeightByExerciseIds, useLastRepsByExerciseIds, useLastRirByRoutineExerciseIds } from '../../lib/hooks/useExercises';
 import { useCurrentUserId } from '../../lib/hooks/useCurrentUser';
+import { useProgressionRules, useProgressionSuggestions } from '../../lib/hooks/useProgression';
+import type { ProgressionSuggestion } from '../../lib/progression/engine';
 import { useRoutineExercises, useRemoveExerciseFromRoutine, useAddExerciseToRoutine, useUpdateRoutineExerciseOrder, useUpdateRoutineExerciseTargets } from '../../lib/hooks/useRoutines';
 import { Timer } from '../../components/Timer';
 import { RestTimer } from '../../components/RestTimer';
@@ -95,6 +97,19 @@ export default function SessionScreen() {
   const { data: lastSetsGlobal } = useLastSetsPerExercise(
     sessionExercises?.map((se) => se.exerciseId) ?? []
   );
+
+  // Read-only progression line (S8a): same two hooks the routine detail uses.
+  const { data: progressionRules } = useProgressionRules();
+  const progressionExerciseIds = useMemo(
+    () => sessionExercises?.map((se) => se.exerciseId) ?? [],
+    [sessionExercises]
+  );
+  const { data: progressionSuggestions } = useProgressionSuggestions(progressionExerciseIds);
+  const progressionSuggestionFor = (exerciseId: number): ProgressionSuggestion | null => {
+    const hasRule = progressionRules?.some((rule) => rule.exerciseId === exerciseId) ?? false;
+    if (!hasRule) return null;
+    return progressionSuggestions?.[exerciseId] ?? null;
+  };
 
   // Previous values per exerciseId + setNumber from the last completed session
   // across ALL routines. Prefer the drop group parent (isDropGroup === true, the
@@ -741,6 +756,7 @@ export default function SessionScreen() {
                   <SessionExerciseItem
                     sessionExercise={se}
                     sessionId={sessionId}
+                    progressionSuggestion={progressionSuggestionFor(se.exerciseId)}
                     previousWeightFor={getPreviousForExercise}
                     maxWeightFor={getMaxWeightForExercise}
                     onNewRecord={handleNewRecord}

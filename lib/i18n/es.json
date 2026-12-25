@@ -851,6 +851,7 @@
   "progression": {
     "action": "Progresión",
     "saveFailed": "Error al guardar la regla de progresión",
+    "noHistoryHint": "Progresión activa · marcá una serie completada para ver el próximo objetivo",
     "suggestion": {
       "increase": "Próximo: {{weight}} × {{repsMin}}–{{repsMax}}",
       "buildReps": "Seguí {{weight}} · apuntá a {{targetReps}} reps",

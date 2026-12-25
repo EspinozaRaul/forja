@@ -153,6 +153,13 @@ jest.mock('../../lib/hooks/useRoutines', () => ({
   useUpdateRoutineExerciseTargets: noopMutation,
 }));
 
+// The progression suggestion line (S8a) plays no part in the chronometer paths.
+jest.mock('../../lib/hooks/useProgression', () => ({
+  useProgressionRules: () => ({ data: [] }),
+  useProgressionSuggestions: () => ({ data: {} }),
+  useSetProgressionRule: noopMutation,
+}));
+
 // Imported after the mocks so the screen binds to them.
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const SessionScreen = require('../../app/session/[id]').default;
